@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: Build and test
-    uses: DragoAnt/.github/.github/workflows/dotnet-build.yml@b47d46e30f75cb28fa8b77ea85a80b6c4832b650 # main
+    uses: DragoAnt/.github/.github/workflows/dotnet-build.yml@8814fcf99535ad7ae0aaf55bcb31f2d6e315964f # main
     with:
       version: 0.0.0-ci.${{ github.run_number }}
       coverage-threshold: 70
