@@ -1,9 +1,11 @@
 <Project>
   <PropertyGroup>
+    <DASDK_OwnerDefaults>true</DASDK_OwnerDefaults>
+    <DASDK_Module_Roslyn>true</DASDK_Module_Roslyn>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
-    <Copyright>Copyright (c) 2026 DragoAnt</Copyright>
-    <MSKit_PackageReadmeFrom>README.md</MSKit_PackageReadmeFrom>
+    <!-- NU5128: a package without lib/. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
 
-  <Import Project="$(MSBuildThisFileDirectory).toolkit/msbuild/init.props" />
+  <Import Project="Sdk.props" Sdk="DragoAnt.Build.Sdk" />
 </Project>

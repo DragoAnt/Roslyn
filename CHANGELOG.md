@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A second package, DragoAnt.Analyzers**, with its first rule and fix: [DA0001](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0001.md), a comment starts with `WHY:` and gives a reason, or it goes.
+
+### Changed
+
+- The repository builds with [DragoAnt.Build.Sdk](https://github.com/DragoAnt/Build.Sdk) in place of the files in `.toolkit/`. DragoAnt.Roslyn.Shared.Sources has the same content as before.
+
 ## [1.0.0] - 2026-10-06
 
 First release of [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources): source-only helpers compiled `internal` into each Roslyn analyzer, source generator and code fix that references the package. Requires [Microsoft.CodeAnalysis.CSharp](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp) 5.0.0 or later; the sources compile on `netstandard2.0`.

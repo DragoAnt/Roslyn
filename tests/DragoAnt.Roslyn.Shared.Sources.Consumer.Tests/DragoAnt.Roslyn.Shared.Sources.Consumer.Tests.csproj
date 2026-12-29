@@ -2,8 +2,9 @@
 
   <!-- Packs the shared sources to a local feed and builds a separate consumer solution against it (Consumer/**). -->
   <PropertyGroup>
+    <!-- One framework is enough: these tests build a separate solution. -->
+    <NoWarn>$(NoWarn);DASDKSHARED009</NoWarn>
     <TargetFrameworks>net10.0</TargetFrameworks>
-    <MSKit_SkipAudit_TargetFrameworkOverride>True</MSKit_SkipAudit_TargetFrameworkOverride>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DragoAnt.Analyzers/DragoAnt.Analyzers.csproj" />
+    <ProjectReference Include="../../src/DragoAnt.CodeFixes/DragoAnt.CodeFixes.csproj" />
+  </ItemGroup>
+
+</Project>

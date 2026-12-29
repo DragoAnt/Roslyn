@@ -1,0 +1,39 @@
+# DragoAnt.Analyzers
+
+Rules for .NET code that people and coding agents write together. An agent forgets a written rule, but it reads every warning of the build. So each finding says what is wrong and what to do, and comes with an automatic fix.
+
+## Install
+
+```sh
+dotnet add package DragoAnt.Analyzers
+```
+
+It is a development dependency: nothing of it reaches the users of your package. It needs the .NET 10 SDK or newer; an older compiler skips it with the warning `CS9057`.
+
+## Rules
+
+| Id | Rule | Severity | Fix |
+| --- | --- | --- | --- |
+| [DA0001](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0001.md) | A comment starts with `WHY:` and gives a reason, or it goes | Warning | deletes it |
+
+```csharp
+// Take five items                                          <- DA0001
+var page = items.Take(5);
+
+// WHY: the order service rejects more than five items.     <- fine
+var page = items.Take(5);
+```
+
+## Start in a repository with many comments
+
+The first build can report hundreds. Make the rule a suggestion for the start, then fix one project after the other:
+
+```sh
+dotnet format analyzers src/App --diagnostics DA0001 --severity warn
+```
+
+Read the diff before you commit: a comment with a real reason and without the prefix goes too.
+
+The package is also a small example of an analyzer built on [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources).
+
+Licensed under the MIT license.

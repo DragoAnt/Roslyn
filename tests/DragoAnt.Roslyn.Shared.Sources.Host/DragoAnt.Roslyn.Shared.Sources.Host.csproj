@@ -4,8 +4,9 @@
        generator or code fix compiles them, and shows the internal copies to the unit tests.
        No "Test" in the name: code coverage skips modules whose path contains it. -->
   <PropertyGroup>
+    <!-- The compiler loads netstandard2.0 only. -->
+    <NoWarn>$(NoWarn);DASDKSHARED009</NoWarn>
     <TargetFrameworks>netstandard2.0</TargetFrameworks>
-    <MSKit_SkipAudit_TargetFrameworkOverride>True</MSKit_SkipAudit_TargetFrameworkOverride>
     <IsPackable>false</IsPackable>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsRoslynComponent>true</IsRoslynComponent>
