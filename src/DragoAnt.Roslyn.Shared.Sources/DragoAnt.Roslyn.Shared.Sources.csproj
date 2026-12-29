@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- The compiler loads netstandard2.0 only. -->
+    <NoWarn>$(NoWarn);DASDKSHARED009</NoWarn>
     <TargetFrameworks>netstandard2.0</TargetFrameworks>
-    <MSKit_SkipAudit_TargetFrameworkOverride>True</MSKit_SkipAudit_TargetFrameworkOverride>
     <IsPackable>true</IsPackable>
     <Description>Source-only helpers for Roslyn analyzers, source generators and code fixes: each component compiles its own internal copy, so no helper assembly has to load next to it.</Description>
     <PackageTags>roslyn;analyzers;source-generators;code-fixes;source-only</PackageTags>

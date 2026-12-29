@@ -4,7 +4,7 @@ Issues and pull requests are welcome. For anything larger than a small fix, open
 
 ## Build and test
 
-The shared MSBuild settings come from [DragoAnt.MSBuildKit](https://github.com/DragoAnt/MSBuildKit), committed under `.toolkit/`, so a plain clone builds:
+The shared MSBuild settings come from [DragoAnt.Build.Sdk](https://github.com/DragoAnt/Build.Sdk), pinned in `global.json`, so a plain clone builds:
 
 ```sh
 git clone https://github.com/DragoAnt/Roslyn.git
@@ -27,6 +27,7 @@ The stack:
 
 ## Tests
 
+- `DragoAnt.Analyzers.Tests` — every rule with its fix, and that each rule has a page.
 - `DragoAnt.Roslyn.Shared.Sources.Tests` — unit tests of every helper, the rules every shared file follows (header, `#nullable enable`, `internal` types), and every C# block of the README and `docs/`. The helpers come from `DragoAnt.Roslyn.Shared.Sources.Host`, which compiles this checkout's sources through the package's own targets.
 - `DragoAnt.Roslyn.Shared.Sources.Consumer.Tests` — packs the package to a local feed in a temporary folder and builds the fixture under `Consumer/`: a code fix, an analyzer package carrying it, a generator package and an app that uses both. It checks the parts each role gets, the `.da.shared` links, that no package depends on the shared sources and that the app never restores them. It takes about a minute.
 
@@ -36,13 +37,13 @@ The stack:
 - A helper belongs in `Common` unless it needs Workspaces (`CodeFixes`) or exists only for incremental generators (`Generators`).
 - Changing or removing a member breaks the build of every project that moves to the new version: add members instead, and follow [SemVer](https://semver.org/).
 
-## Build kit
+## Add a rule to DragoAnt.Analyzers
 
-`.toolkit/` is installed by DragoAnt.MSBuildKit; don't edit it by hand. Move to another kit release with its update script and commit the result:
-
-```sh
-sh .toolkit/update.sh --version <x.y.z>      # or: pwsh .toolkit/update.ps1 -Version <x.y.z>
-```
+1. Look for one that exists, in the .NET SDK or a public package. A rule of our own needs a mistake that keeps coming back.
+2. Take the next `DA` id. Write the analyzer in `src/DragoAnt.Analyzers/` and the fix in `src/DragoAnt.CodeFixes/`; `CommentSaysWhyAnalyzer.cs` is the one to copy.
+3. The message says what is wrong and ends with `Fix:` and what to do.
+4. Test what it reports, what it leaves alone, and the code after the fix.
+5. Add a page `docs/rules/<id>.md`, a line in `AnalyzerReleases.Unshipped.md`, and one in `src/DragoAnt.Analyzers/package.readme.md`.
 
 ## Pull requests
 

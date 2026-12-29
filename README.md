@@ -9,6 +9,13 @@ Source-only helpers for Roslyn analyzers, source generators and code fixes: each
 ![Roslyn](https://img.shields.io/badge/Roslyn-5.0%2B%20%7C%20netstandard2.0-512BD4)
 <!-- /nuget:skip -->
 
+## Two packages
+
+| Package | For |
+| --- | --- |
+| [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources) | who writes an analyzer, a source generator or a code fix: this page |
+| [DragoAnt.Analyzers](./src/DragoAnt.Analyzers/package.readme.md) | every .NET repository: rules for code that people and coding agents write together. It is built on the first package, so it is the example too. First rule: [a comment says why](./docs/rules/DA0001.md) |
+
 ## Overview
 
 [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources) is a [development dependency](https://learn.microsoft.com/nuget/reference/nuspec#developmentdependency) with no `lib/` folder. Its `build/` targets add `.cs` files to the referencing project, which compiles them as `internal` types in the `DragoAnt.Roslyn.Shared` namespace. They show up in Solution Explorer under `.da.shared/<Part>/`.

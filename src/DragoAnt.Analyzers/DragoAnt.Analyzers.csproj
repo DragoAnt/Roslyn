@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="$(CodeAnalyzerCommonPropsPath)" />
+
+  <PropertyGroup>
+    <Description>Rules for .NET code that people and coding agents write together: each finding says what is wrong and what to do, and comes with a fix. First rule: a comment says why, or it goes.</Description>
+    <PackageTags>roslyn;analyzers;code-fixes;agents;comments</PackageTags>
+  </PropertyGroup>
+
+  <Import Project="../DragoAnt.Roslyn.Shared.Sources/build/DragoAnt.Roslyn.Shared.Sources.targets" />
+
+</Project>

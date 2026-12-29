@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="$(CodeFixerCommonPropsPath)" />
+
+  <PropertyGroup>
+    <Description>The fixes of DragoAnt.Analyzers, packed into that package.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../DragoAnt.Analyzers/DragoAnt.Analyzers.csproj" />
+  </ItemGroup>
+
+</Project>

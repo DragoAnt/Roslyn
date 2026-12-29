@@ -10,9 +10,12 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/DragoAnt.Analyzers/DragoAnt.Analyzers.csproj" />
+    <Project Path="src/DragoAnt.CodeFixes/DragoAnt.CodeFixes.csproj" />
     <Project Path="src/DragoAnt.Roslyn.Shared.Sources/DragoAnt.Roslyn.Shared.Sources.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DragoAnt.Analyzers.Tests/DragoAnt.Analyzers.Tests.csproj" />
     <Project Path="tests/DragoAnt.Roslyn.Shared.Sources.Consumer.Tests/DragoAnt.Roslyn.Shared.Sources.Consumer.Tests.csproj" />
     <Project Path="tests/DragoAnt.Roslyn.Shared.Sources.Host/DragoAnt.Roslyn.Shared.Sources.Host.csproj" />
     <Project Path="tests/DragoAnt.Roslyn.Shared.Sources.Tests/DragoAnt.Roslyn.Shared.Sources.Tests.csproj" />
