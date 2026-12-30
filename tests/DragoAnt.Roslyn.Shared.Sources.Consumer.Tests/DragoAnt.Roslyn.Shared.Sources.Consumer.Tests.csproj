@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <Compile Remove="Consumer/**" />
+    <Compile Include="../../src/DragoAnt.Roslyn.Testing/DotNetEnvironment.cs" Link="DotNetEnvironment.cs" />
     <None Remove="Consumer/**" />
     <Content Include="Consumer/**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ChildProcess.cs" CopyToOutputDirectory="PreserveNewest" />

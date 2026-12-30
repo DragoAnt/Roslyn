@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using DragoAnt.Roslyn.Testing;
 
 namespace DragoAnt.Roslyn.Shared.Consumer.Tests;
 
@@ -31,17 +32,7 @@ internal static class DotNet
             start.ArgumentList.Add(argument);
         }
 
-        foreach (var key in start.Environment.Keys.Where(IsInheritedBuildState).ToList())
-        {
-            start.Environment.Remove(key);
-        }
-
-        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
-        start.Environment["DOTNET_NOLOGO"] = "1";
-        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
-
-        // WHY: with the server of .NET SDK 11, one of several commands at a time ends now and then with exit code 1 and no output on macOS.
-        start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "false";
+        DotNetEnvironment.Clean(start);
 
         var output = new StringBuilder();
         using var process = new Process { StartInfo = start.EndsWithThisProcess() };
@@ -68,15 +59,6 @@ internal static class DotNet
             return new DotNetResult(string.Join(' ', arguments), process.ExitCode, output.ToString());
         }
     }
-
-    private static bool IsInheritedBuildState(string key) =>
-        key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase)
-        || key.StartsWith("DOTNET_HOST_PATH", StringComparison.OrdinalIgnoreCase)
-        || key.StartsWith("NUGET_", StringComparison.OrdinalIgnoreCase)
-        || key.StartsWith("TESTINGPLATFORM", StringComparison.OrdinalIgnoreCase)
-        || key.StartsWith("CORECLR_", StringComparison.OrdinalIgnoreCase)
-        || key.StartsWith("COR_", StringComparison.OrdinalIgnoreCase)
-        || key.StartsWith("MicrosoftInstrumentationEngine", StringComparison.OrdinalIgnoreCase);
 
     private static void Append(StringBuilder output, string? line)
     {

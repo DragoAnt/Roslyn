@@ -13,10 +13,7 @@ namespace DragoAnt.Roslyn.Testing;
 /// <summary>One rule with its fix. Every method throws <see cref="Failure"/> for the first thing that does not hold.</summary>
 internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix, RuleHuntOptions options, CancellationToken cancellationToken)
 {
-    private static readonly Lazy<IReadOnlyList<MetadataReference>> OfThisProcess = new(() =>
-        [.. ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? string.Empty)
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Select(path => MetadataReference.CreateFromFile(path))]);
+    private static readonly Lazy<IReadOnlyList<MetadataReference>> OfThisProcess = new(() => [.. ProcessReferences.Read()]);
 
     // WHY: a fix with an own key for each finding would run once per finding, and each run looks at the whole file.
     private const int MostFixes = 20;

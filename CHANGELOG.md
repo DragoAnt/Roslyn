@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - in the new part `Collecting`: `FaultLog` notes what fails in the callbacks and reports it once, `PackageMap` says which package or project an assembly came from, and `JsonTextWriter` writes JSON;
   - the new part `Polyfills`: `record` and `init` on `netstandard2.0`.
 - **A third package, DragoAnt.Roslyn.Testing**, for tests that need no example ([testing](https://github.com/DragoAnt/Roslyn/blob/main/docs/testing.md)). `RuleHunt` runs a rule and its fix over real and over broken code and shows the smallest code that fails. `GeneratorCheck` checks that a generator caches, holds no symbols and produces code that compiles.
+- **Tests for analyzers that collect data**, in DragoAnt.Roslyn.Testing: `AnalyzerRun` runs an analyzer over several projects with build properties and additional files, and `BuildFolder` runs a real `dotnet build` for a package with MSBuild files.
 - **Four rules in DragoAnt.Analyzers**, all warnings without an automatic fix:
   - [DA0002](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0002.md): a risky warning that is switched off in the code says why; `DA0002.more_ids` names more warnings.
   - [DA0003](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0003.md): a `catch` of every error logs it, throws it on, or says why it drops it.
