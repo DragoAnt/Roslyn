@@ -1,3 +1,6 @@
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+
 namespace DragoAnt.Analyzers.Tests;
 
 public sealed class SuppressionSaysWhyTests
@@ -17,6 +20,8 @@ public sealed class SuppressionSaysWhyTests
     [InlineData("{|DA0002:#pragma warning disable CA2000|}\n{|DA0002:#pragma warning disable CS8602|}")]
     [InlineData("// WHY: the factory owns it\n#pragma warning restore CS8602\n{|DA0002:#pragma warning disable CA2000|}")]
     [InlineData("#pragma warning disable CA2000 // the factory owns it\n#pragma warning restore CA2000\n{|DA0002:#pragma warning disable CA2000|}")]
+    [InlineData("#pragma warning disable CA2000 // the factory owns it\n{|DA0002:#pragma warning disable CS8602|}")]
+    [InlineData("#pragma warning disable CA2000 // the factory owns it\n{|DA0002:#pragma warning disable|}")]
     public Task A_pragma_without_a_reason_is_reported(string pragma) => Verify(InClass(pragma));
 
     [Fact]
@@ -35,7 +40,7 @@ public sealed class SuppressionSaysWhyTests
     [InlineData("// WHY: the factory owns it,\n// and disposes it\n#pragma warning disable CA2000")]
     [InlineData("/* WHY: the factory\n   owns it */\n#pragma warning disable CA2000")]
     [InlineData("// WHY: the factory owns it\n#pragma warning disable CA2000\n#pragma warning disable CS8602")]
-    [InlineData("#pragma warning disable CA2000 // the factory owns it\n#pragma warning disable CS8602")]
+    [InlineData("// WHY: the factory owns it\n#pragma warning disable CA2000 // and disposes it\n#pragma warning disable CS8602")]
     [InlineData("// WHY: the factory owns it\n    #pragma warning disable CA2000 // Dispose objects before losing scope\n#pragma warning restore CA2000 // Dispose objects before losing scope")]
     [InlineData("#pragma warning restore CA2000")]
     [InlineData("#pragma warning enable CA2000")]
@@ -61,8 +66,33 @@ public sealed class SuppressionSaysWhyTests
     [InlineData("[UnconditionalSuppressMessage(\"Trimming\", \"IL2026\", Justification = \"The type is kept\")]")]
     [InlineData("[SuppressMessage(\"Style\", \"IDE0051\")]")]
     [InlineData("// WHY: the factory owns it\n[Serializable]\n[SuppressMessage(\"Reliability\", \"CA2000\")]")]
+    [InlineData("[Serializable]\n// the factory owns it\n[SuppressMessage(\"Reliability\", \"CA2000\")]")]
+    [InlineData("[SuppressMessage(\"Reliability\", \"CA2000\")] // the factory owns it")]
     [InlineData("[Contoso.SuppressMessage]")]
     public Task Other_attributes_are_fine(string attribute) => Verify(WithAttribute(attribute));
+
+    [Theory]
+    [InlineData("// Suppressions of this project.\n\n[assembly: {|DA0002:SuppressMessage(\"Reliability\", \"CA2000\")|}]\n[assembly: {|DA0002:SuppressMessage(\"Reliability\", \"CA2000\")|}]")]
+    [InlineData("// Suppressions of this project.\nusing System;\n\n[assembly: {|DA0002:SuppressMessage(\"Reliability\", \"CA2000\")|}]")]
+    [InlineData("[assembly: {|DA0002:SuppressMessage(\"Reliability\", \"CA2000\")|}]\n// the factory owns it\n[assembly: SuppressMessage(\"Reliability\", \"CA2000\")]")]
+    [InlineData("// The factory owns it\n[assembly: SuppressMessage(\"Reliability\", \"CA2000\")]\n[assembly: SuppressMessage(\"Reliability\", \"CA2000\")]")]
+    [InlineData("using System;\n\n// The factory owns it and disposes it\n[assembly: SuppressMessage(\"Reliability\", \"CA2000\")]")]
+    [InlineData("[assembly: SuppressMessage(\"Reliability\", \"CA2000\")] // the factory owns it")]
+    public Task A_file_header_is_not_the_reason_of_an_assembly_attribute(string lines) =>
+        Verify(lines.Replace("SuppressMessage(", "System.Diagnostics.CodeAnalysis.SuppressMessage(", StringComparison.Ordinal) + "\n");
+
+    [Fact(Timeout = 60_000)]
+    public async Task A_block_of_2000_pragmas_ends_soon()
+    {
+        var lines = string.Concat(Enumerable.Repeat("#pragma warning disable CA2000\n", 2000));
+        Assert.Equal(2000, await CountAsync(lines, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await CountAsync("// the factory owns it\n" + lines, TestContext.Current.CancellationToken));
+    }
+
+    private static async Task<int> CountAsync(string lines, CancellationToken token) =>
+        (await CSharpCompilation.Create("test", [CSharpSyntaxTree.ParseText(InClass(lines), cancellationToken: token)])
+            .WithAnalyzers([new SuppressionSaysWhyAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync(token)).Length;
 
     [Theory]
     [InlineData("#pragma warning disable 618")]
