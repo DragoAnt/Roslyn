@@ -1,5 +1,7 @@
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Testing;
 
 namespace DragoAnt.Analyzers.Tests;
 
@@ -148,4 +150,35 @@ public sealed class SuppressionSaysWhyTests
         """;
 
     private static Task Verify(string source) => RuleTest<SuppressionSaysWhyAnalyzer>.VerifyAsync(source);
+
+    [Theory]
+    [InlineData(DocumentationMode.None)]
+    [InlineData(DocumentationMode.Parse)]
+    public async Task Documentation_is_no_reason(DocumentationMode mode)
+    {
+        const string Source = """
+            using System.Diagnostics.CodeAnalysis;
+            class Cart
+            {
+                /// <summary>Loads the cart.</summary>
+                [SuppressMessage("Reliability", "CA2000")]
+                void Load() { }
+
+                /** <summary>Saves the cart.</summary> */
+                [SuppressMessage("Reliability", "CA2000")]
+                void Save() { }
+
+                // the factory owns it
+                /// <summary>Clears the cart.</summary>
+                [SuppressMessage("Reliability", "CA2000")]
+                void Clear() { }
+            }
+            """;
+        var references = await ReferenceAssemblies.Net.Net90.ResolveAsync(LanguageNames.CSharp, TestContext.Current.CancellationToken);
+        var found = await CSharpCompilation.Create("test", [CSharpSyntaxTree.ParseText(Source, new CSharpParseOptions(documentationMode: mode))], references)
+            .WithAnalyzers([new SuppressionSaysWhyAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([4, 8], found.Select(one => one.Location.GetLineSpan().StartLinePosition.Line).Order());
+    }
 }

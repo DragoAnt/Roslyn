@@ -14,7 +14,12 @@ internal static class Reasons
         text.Split(Between, StringSplitOptions.RemoveEmptyEntries).Any(word => word.Any(char.IsLetter) && !IsRuleId(word) && word != "WHY");
 
     public static bool IsComment(SyntaxTrivia trivia) =>
-        trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia);
+        (trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia)) && !IsDocumentation(trivia.ToString());
+
+    // WHY: a project without a documentation file gets /// as an ordinary comment, and the finding must not depend on that.
+    private static bool IsDocumentation(string text) =>
+        (text.StartsWith("///", StringComparison.Ordinal) && !text.StartsWith("////", StringComparison.Ordinal))
+        || (text.StartsWith("/**", StringComparison.Ordinal) && text.Length > 4 && text[3] != '*');
 
     private static bool IsRuleId(string word) => word.Length > 3 && char.IsLetter(word[0]) && word.Skip(word.Length - 3).All(char.IsDigit);
 }
