@@ -1,6 +1,6 @@
 # DragoAnt.Analyzers
 
-Rules for .NET code that people and coding agents write together. An agent forgets a written rule, but it reads every warning of the build. So each finding says what is wrong and what to do, and comes with an automatic fix.
+Rules for .NET code that people and coding agents write together. An agent forgets a written rule, but it reads every warning of the build. So each finding says what is wrong and what to do. Where no tool can know the answer, like the reason for something, there is no automatic fix.
 
 ## Install
 
@@ -15,6 +15,7 @@ It is a development dependency: nothing of it reaches the users of your package.
 | Id | Rule | Severity | Fix |
 | --- | --- | --- | --- |
 | [DA0001](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0001.md) | A comment starts with `WHY:` and gives a reason, or it goes | Warning | deletes it |
+| [DA0002](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0002.md) | A risky warning that is switched off in the code says why | Warning | by hand |
 
 ```csharp
 // Take five items                                          <- DA0001
