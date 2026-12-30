@@ -1,0 +1,52 @@
+name: hunt
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Repeat the places of an earlier night, with the seed its job summary names.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hunt
+  cancel-in-progress: false
+
+jobs:
+  hunt:
+    name: ${{ matrix.library }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        library:
+          - System.Collections.Immutable
+          - System.Net.Http
+          - System.Text.Json
+    env:
+      HUNT_SOURCES: ${{ github.workspace }}/hunt/src/libraries/${{ matrix.library }}/src
+      HUNT_SEED: ${{ inputs.seed || github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dotnet/runtime
+          ref: 60629d14374c56f1cb51819049ad1fa529307f8d # v10.0.0
+          path: hunt
+          sparse-checkout: src/libraries/${{ matrix.library }}/src
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Seed
+        run: echo "Seed $HUNT_SEED, sources of $HUNT_SOURCES" >> "$GITHUB_STEP_SUMMARY"
+      - name: Hunt
+        run: dotnet test --project tests/DragoAnt.Analyzers.Tests -c Release -f net11.0 -- --filter-class '*Hunt*'

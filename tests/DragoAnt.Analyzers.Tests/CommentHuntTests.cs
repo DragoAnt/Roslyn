@@ -13,16 +13,13 @@ public sealed class CommentHuntTests
     private static readonly string[] AlsoKept =
         [.. Comments, "/* WHY: x */", "/*\n * WHY: x\n */", " // WHY: x\n", "\n// WHY: x\n// y\n", "\n// x\n// WHY: x\n", "\n// TODO x\n", "\n/// x\n"];
 
-    /// <summary>The folder to hunt in: this repository, or the one HUNT_SOURCES names.</summary>
-    private static string Root => Environment.GetEnvironmentVariable("HUNT_SOURCES") is { Length: > 0 } named ? named : Repository.Root;
-
-    public static TheoryData<string> Files() => new(RuleHunt.Files(Root));
+    public static TheoryData<string> Files() => new(RuleHunt.Files(HuntSources.Root));
 
     [Theory]
     [MemberData(nameof(Files))]
     public async Task The_fix_changes_comments_only(string file)
     {
-        var source = await File.ReadAllTextAsync(Path.Combine(Root, file), TestContext.Current.CancellationToken);
+        var source = await File.ReadAllTextAsync(Path.Combine(HuntSources.Root, file), TestContext.Current.CancellationToken);
         await Task.WhenAll(
             Task.Run(() => Hunt(source, file, Comments)),
             Task.Run(() => Hunt(source, file, AlsoKept, seed: 1)),
@@ -34,7 +31,7 @@ public sealed class CommentHuntTests
     [MemberData(nameof(Files))]
     public async Task Broken_code_breaks_neither_the_rule_nor_the_fix(string file)
     {
-        var source = await File.ReadAllTextAsync(Path.Combine(Root, file), TestContext.Current.CancellationToken);
+        var source = await File.ReadAllTextAsync(Path.Combine(HuntSources.Root, file), TestContext.Current.CancellationToken);
         await RuleHunt.RunBrokenAsync(new CommentSaysWhyAnalyzer(), new CommentSaysWhyCodeFix(), source, Options(file, AlsoKept), TestContext.Current.CancellationToken);
     }
 
@@ -48,7 +45,7 @@ public sealed class CommentHuntTests
     private static RuleHuntOptions Options(string file, string[] comments, int seed = 0) => new()
     {
         File = file,
-        Seed = seed,
+        Seed = (HuntSources.Seed * 4) + seed,
         Change = (source, random) => RuleHunt.Salt(source, random, comments),
         References = [],
         SameTokens = true,

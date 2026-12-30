@@ -15,16 +15,14 @@ public abstract class RuleHunts<TAnalyzer>
         [.. new[] { "System.Private.CoreLib", "System.Runtime", "System.Collections", "System.Linq", "System.Net.Http", "System.Net.Primitives", "System.Text.RegularExpressions" }
             .Select(name => MetadataReference.CreateFromFile(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, name + ".dll")))];
 
-    private static string Root => Environment.GetEnvironmentVariable("HUNT_SOURCES") is { Length: > 0 } named ? named : Repository.Root;
-
-    public static TheoryData<string> Files() => new(RuleHunt.Files(Root));
+    public static TheoryData<string> Files() => new(RuleHunt.Files(HuntSources.Root));
 
     [Theory]
     [MemberData(nameof(Files))]
     public async Task Real_code_and_half_of_it_do_not_break_the_rule(string file)
     {
         var token = TestContext.Current.CancellationToken;
-        var source = await File.ReadAllTextAsync(Path.Combine(Root, file), token);
+        var source = await File.ReadAllTextAsync(Path.Combine(HuntSources.Root, file), token);
         await RuleHunt.RunAsync(new TAnalyzer(), fix: null, source, Options(file), token);
         await RuleHunt.RunAsync(new TAnalyzer(), fix: null, source, Options(file, Change), token);
         await RuleHunt.RunBrokenAsync(new TAnalyzer(), fix: null, source, Options(file, Change), token);
@@ -37,7 +35,7 @@ public abstract class RuleHunts<TAnalyzer>
         Assert.InRange(await RuleHunt.RunAsync(new TAnalyzer(), fix: null, $"class Cart {{ {methods} }}", Options("Cart.cs", Change), TestContext.Current.CancellationToken), 1, 20);
     }
 
-    private static RuleHuntOptions Options(string file, Func<string, Random, string>? change = null) => new() { File = file, Change = change, References = References };
+    private static RuleHuntOptions Options(string file, Func<string, Random, string>? change = null) => new() { File = file, Seed = HuntSources.Seed, Change = change, References = References };
 
     [Fact]
     public async Task The_rule_has_a_page_and_a_line_in_the_readme()
