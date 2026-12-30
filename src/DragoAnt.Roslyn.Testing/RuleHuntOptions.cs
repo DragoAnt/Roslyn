@@ -20,10 +20,13 @@ public sealed class RuleHuntOptions
     /// <summary>The fix leaves every token and every directive as it was, in the same order. For rules about comments and layout.</summary>
     public bool SameTokens { get; init; }
 
-    /// <summary>The fix brings no compiler error: no error id is there more often than before.</summary>
+    /// <summary>The fix brings no compiler error: no error, by id and text, is there more often than before.</summary>
     public bool NoNewErrors { get; init; }
 
-    /// <summary>After the fix the rule reports nothing.</summary>
+    /// <summary>The fix may offer nothing for every finding of an id it names. For a fix that is offered only sometimes.</summary>
+    public bool AllowFindingsWithoutFix { get; init; }
+
+    /// <summary>After the fix the rule reports nothing, apart from findings that only another fix is offered for.</summary>
     public bool NothingLeft { get; init; }
 
     /// <summary>An own check of the source before and after the fix. It fails by throwing, so every assertion library works.</summary>

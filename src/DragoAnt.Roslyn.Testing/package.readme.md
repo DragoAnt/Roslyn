@@ -35,7 +35,7 @@ public class MyRuleHunt
 }
 ```
 
-Always checked: the rule and the fix don't throw or hang, an offered fix changes something, a second fix changes nothing more, and LF and CRLF give the same findings. A failure shows the file, the seed and the smallest code that fails:
+Always checked: the rule and the fix don't throw or hang, the fix is offered and changes something, a second fix changes nothing more, and LF and CRLF give the same findings. A failure shows the file, the seed and the smallest code that fails:
 
 ```text
 The fix changed the code itself: 'return' is now 'return1'.

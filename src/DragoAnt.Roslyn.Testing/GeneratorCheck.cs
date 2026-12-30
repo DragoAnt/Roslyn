@@ -10,7 +10,7 @@ public static class GeneratorCheck
 {
     /// <summary>
     /// Runs the generator, edits the code, and runs it again. The generator must report no error; the generated code must compile; each named step must come from the cache in the
-    /// second run; and no output of a named step may hold a compilation, symbol, syntax node, syntax tree, operation or semantic model.
+    /// second run, and without an own edit the output of the generator too; and no output of a named step may hold a compilation, symbol, syntax node, syntax tree, operation or semantic model.
     /// </summary>
     /// <param name="generator">The generator.</param>
     /// <param name="compilation">Code that gives every named step something to do.</param>
@@ -57,6 +57,12 @@ public static class GeneratorCheck
         foreach (var step in steps)
         {
             IsCached(step, Outputs(second, step));
+        }
+
+        // WHY: an own edit may matter to the steps that are not named, and so to the output.
+        if (options.Edit is null)
+        {
+            OutputsAreCached(second);
         }
 
         return driver.GetRunResult();
@@ -121,6 +127,22 @@ public static class GeneratorCheck
             throw new RoslynTestingException(
                 $"The step '{step}' is not cached: {again.Count} of {outputs.Count} outputs are not the same after an edit that does not matter. " +
                 $"The first is {again[0].Reason}: {again[0].Value}. Does the type of the output compare by value, its lists too?");
+        }
+    }
+
+    private static void OutputsAreCached(GeneratorRunResult result)
+    {
+        foreach (var (name, runs) in result.TrackedOutputSteps)
+        {
+            foreach (var (_, reason) in runs.SelectMany(run => run.Outputs))
+            {
+                if (reason is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged))
+                {
+                    throw new RoslynTestingException(
+                        $"An output of the generator is made again after an edit that does not matter: {name} is {reason}. " +
+                        "The named steps are cached, so another step before the output is not. Does it use the whole compilation?");
+                }
+            }
         }
     }
 

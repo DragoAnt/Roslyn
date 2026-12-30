@@ -9,7 +9,8 @@
 - the rule and the fix don't throw (what a build shows as `AD0001`) and don't hang;
 - the findings are the same with LF and with CRLF;
 - the fix is for a diagnostic of the rule, and a fix that is offered changes something. A change only in another file, in the file name or in the project options counts (`WellKnownFixAllProviders.BatchFixer` drops such a change, so it needs an own fix-all provider or none), and the finding may stay;
-- the fix, run a second time, changes nothing more. Every fix the light bulb offers runs, each one for all findings of the file: with its fix-all provider, or finding by finding when it has none.
+- the fix is offered for at least one finding of each id it names, when there are findings of that id;
+- the fix, run a second time, changes nothing more. Every fix the light bulb offers runs, each one for all findings of the file: with its fix-all provider, or finding by finding when it has none. At most 20 different fixes (equivalence keys) run per file, the first ones in it.
 
 You choose the rest in `RuleHuntOptions`:
 
@@ -20,8 +21,9 @@ You choose the rest in `RuleHuntOptions`:
 | `Change` | changes the source before the run |
 | `References` | what the source is compiled against; without it, the assemblies of the running test |
 | `SameTokens` | the fix changes no token and no directive, and moves no code across a directive: for rules about comments and layout. Line ends inside a string count as a change |
-| `NoNewErrors` | the fix brings no compiler error. Errors that were there before are fine, so a file runs without its project |
-| `NothingLeft` | after the fix the rule reports nothing |
+| `NoNewErrors` | the fix brings no compiler error, compared by id and text. Errors that were there before are fine, so a file runs without its project |
+| `NothingLeft` | after the fix the rule reports nothing. A finding for which only another fix is offered may stay until that one runs |
+| `AllowFindingsWithoutFix` | the fix may be offered for no finding at all: for a fix that is offered only sometimes |
 | `Check` | an own check of the code before and after the fix; throw to fail |
 | `Timeout` | when a pass counts as hanging; one minute without it |
 
@@ -60,6 +62,7 @@ The message has the smallest code that still fails in the same way, once as code
 
 - each step in `steps` ran. A wrong name, or code that gives the step nothing to do, fails: nothing would have been checked;
 - each output of these steps comes from the cache in the second run;
+- the output of the generator comes from the cache too, unless you give an own `Edit`, which may matter to steps you did not name;
 - no output of these steps holds a `Compilation`, `ISymbol`, `SyntaxNode`, `SyntaxTree`, `SemanticModel` or `IOperation`, however deep. A `Location` holds a syntax tree;
 - the generator reports no error diagnostic;
 - the code compiles together with the generated code.

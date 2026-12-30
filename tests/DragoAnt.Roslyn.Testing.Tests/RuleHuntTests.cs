@@ -145,12 +145,58 @@ public sealed class RuleHuntTests
     }
 
     [Fact]
+    public async Task An_error_with_another_text_is_new_even_when_one_with_its_id_goes() =>
+        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), ToGood, "class C { int A() { return bad; } }", new RuleHuntOptions { NoNewErrors = true })))
+            .Message.Should().StartWith("The fix brought a compiler error: CS0103 at ").And.Contain("'good'");
+
+    [Fact]
+    public async Task Each_fix_answers_only_for_the_findings_that_offered_it()
+    {
+        const string Source = "class C { int bad1; int bad2; }";
+        var options = new RuleHuntOptions { NothingLeft = true, AllowFindingsWithoutFix = true };
+
+        (await RuleHunt.RunAsync(Rule.Word("bad"), ByNumber(_ => "good"), Source, options)).Should().Be(2);
+
+        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), ByNumber(bad => "x" + bad), Source, options))).Message.Should().StartWith("The rule still reports after the fix: T1 at ");
+        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(_ => "good") { Key = rest => rest[3] == '1' ? "1" : null }, Source, options))).Message
+            .Should().StartWith("The rule still reports after the fix: T1 at ");
+
+        static Fix ByNumber(Func<string, string> replace) => new(replace) { Key = rest => rest[..4] };
+    }
+
+    [Fact]
+    public async Task Only_the_first_twenty_different_fixes_run()
+    {
+        var runs = 0;
+        var fix = new Fix(_ =>
+        {
+            Interlocked.Increment(ref runs);
+            return "good";
+        })
+        { Key = rest => rest.Split(';')[0] };
+
+        await RuleHunt.RunAsync(Rule.Word("bad"), fix, $"class C {{ {string.Concat(Enumerable.Range(0, 60).Select(number => $"int bad{number};"))} }}", new RuleHuntOptions { NothingLeft = true });
+
+        runs.Should().Be(2 * 20);
+    }
+
+    [Fact]
+    public async Task A_fix_that_is_never_offered_fails_unless_it_is_allowed()
+    {
+        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(), Big))).Message.Should().StartWith("The fix says that it fixes T1 and is offered for none of its findings.");
+
+        (await RuleHunt.RunAsync(Rule.Word("bad"), new Fix(), Big, new RuleHuntOptions { AllowFindingsWithoutFix = true })).Should().Be(2);
+        (await RuleHunt.RunAsync(Rule.Word("bad"), new Fix(_ => "good") { Key = rest => rest.StartsWith("bad(number);", StringComparison.Ordinal) ? "call" : null }, Big)).Should().Be(2);
+        (await RuleHunt.RunAsync(Rule.Word("bad"), new Fix(), "class C { }")).Should().Be(0);
+    }
+
+    [Fact]
     public async Task A_finding_that_stays_fails_with_and_without_an_offered_fix()
     {
         var options = new RuleHuntOptions { NothingLeft = true };
 
         (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(bad => bad + " "), Big, options))).Message.Should().StartWith("The rule still reports after the fix: T1 at ");
-        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(), Big, options))).Message.Should().StartWith("The rule still reports after the fix: T1 at ");
+        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(), Big, new RuleHuntOptions { NothingLeft = true, AllowFindingsWithoutFix = true }))).Message.Should().StartWith("The rule still reports after the fix: T1 at ");
     }
 
     [Theory]

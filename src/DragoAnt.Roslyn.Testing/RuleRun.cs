@@ -18,6 +18,9 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(path => MetadataReference.CreateFromFile(path))]);
 
+    // WHY: a fix with an own key for each finding would run once per finding, and each run looks at the whole file.
+    private const int MostFixes = 20;
+
     // WHY: a workspace takes longer to make than a small file to check, and its solution never changes.
     private static readonly Solution Empty = new AdhocWorkspace().CurrentSolution;
 
@@ -41,7 +44,7 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
     {
         var document = Create(source);
         var found = await FindAsync(document).ConfigureAwait(false);
-        foreach (var key in await KeysAsync(document, found).ConfigureAwait(false))
+        foreach (var key in Keys(await OffersAsync(document, found).ConfigureAwait(false)))
         {
             await FixAsync(document, found, key).ConfigureAwait(false);
         }
@@ -99,7 +102,14 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
     private async Task CheckFixAsync(Document document, ImmutableArray<Diagnostic> found)
     {
         var before = (await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString();
-        var keys = await KeysAsync(document, found).ConfigureAwait(false);
+        var offers = await OffersAsync(document, found).ConfigureAwait(false);
+        if (!options.AllowFindingsWithoutFix && offers.Where(offer => IsFixable(offer.Finding)).GroupBy(offer => offer.Finding.Id, StringComparer.Ordinal)
+            .FirstOrDefault(sameId => sameId.All(offer => offer.Keys.Count == 0)) is { } never)
+        {
+            throw new Failure("fix missing", $"The fix says that it fixes {never.Key} and is offered for none of its findings. If that is right for this code, set AllowFindingsWithoutFix.");
+        }
+
+        var keys = Keys(offers);
         if (keys.Count == 0)
         {
             await CheckAfterAsync(document, before, document, before, found).ConfigureAwait(false);
@@ -114,9 +124,9 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
             }
 
             var left = await FindAsync(repaired).ConfigureAwait(false);
-            await CheckAfterAsync(document, before, repaired, after, left).ConfigureAwait(false);
+            await CheckAfterAsync(document, before, repaired, after, NotFixed(left, offers, key)).ConfigureAwait(false);
 
-            if ((await KeysAsync(repaired, left).ConfigureAwait(false)).Contains(key))
+            if ((await OffersAsync(repaired, left).ConfigureAwait(false)).Any(offer => offer.Keys.Contains(key)))
             {
                 var (_, again) = await FixAsync(repaired, left, key).ConfigureAwait(false);
                 if (!string.Equals(after, again, StringComparison.Ordinal))
@@ -125,6 +135,13 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
                 }
             }
         }
+    }
+
+    /// <summary>What is left without the findings that wait for another fix. A finding has another place after the fix, so they are counted by id.</summary>
+    private static ImmutableArray<Diagnostic> NotFixed(ImmutableArray<Diagnostic> left, List<Offer> offers, string? key)
+    {
+        var others = offers.Where(offer => offer.Keys.Count > 0 && !offer.Keys.Contains(key)).ToLookup(offer => offer.Finding.Id, StringComparer.Ordinal);
+        return [.. left.GroupBy(finding => finding.Id, StringComparer.Ordinal).Where(sameId => sameId.Count() > others[sameId.Key].Count()).SelectMany(sameId => sameId)];
     }
 
     /// <summary>What a fix can change without a change in the text: another file, the file name, the options of the project.</summary>
@@ -150,11 +167,11 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
 
         if (options.NoNewErrors && !string.Equals(before, after, StringComparison.Ordinal))
         {
-            var known = (await ErrorsAsync(document).ConfigureAwait(false)).ToLookup(error => error.Id, StringComparer.Ordinal);
-            var more = (await ErrorsAsync(repaired).ConfigureAwait(false)).GroupBy(error => error.Id, StringComparer.Ordinal).FirstOrDefault(errors => errors.Count() > known[errors.Key].Count());
+            var known = (await ErrorsAsync(document).ConfigureAwait(false)).ToLookup(IdAndText);
+            var more = (await ErrorsAsync(repaired).ConfigureAwait(false)).GroupBy(IdAndText).FirstOrDefault(errors => errors.Count() > known[errors.Key].Count());
             if (more is not null)
             {
-                throw new Failure("errors " + more.Key, $"The fix brought a compiler error: {Show(more.Last())}.", after);
+                throw new Failure("errors " + more.Key.Id, $"The fix brought a compiler error: {Show(more.Last())}.", after);
             }
         }
 
@@ -167,6 +184,8 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
             throw new Failure("check " + exception.GetType(), $"The own check failed: {exception.Message}", after, exception);
         }
     }
+
+    private static (string Id, string Text) IdAndText(Diagnostic error) => (error.Id, Message(error));
 
     private async Task<List<string>> TokensAsync(Document document) =>
         Code.Tokens((await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false))!);
@@ -186,24 +205,28 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
         (await document.Project.GetCompilationAsync(cancellationToken).ConfigureAwait(false))!
             .GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
-    /// <summary>The different fixes offered for the findings, by equivalence key: what an editor lists under the light bulb.</summary>
-    private Task<HashSet<string?>> KeysAsync(Document document, ImmutableArray<Diagnostic> found) => InTimeAsync("fix", async token =>
+    /// <summary>The different fixes, by equivalence key: what an editor lists under the light bulb.</summary>
+    private static List<string?> Keys(List<Offer> offers) => [.. offers.SelectMany(offer => offer.Keys).Distinct(StringComparer.Ordinal).Take(MostFixes)];
+
+    private bool IsFixable(Diagnostic diagnostic) => fix is not null && diagnostic.Location.IsInSource && fix.FixableDiagnosticIds.Contains(diagnostic.Id);
+
+    private Task<List<Offer>> OffersAsync(Document document, ImmutableArray<Diagnostic> found) => InTimeAsync("fix", async token =>
     {
-        HashSet<string?> keys = new(StringComparer.Ordinal);
+        List<Offer> offers = [];
         foreach (var diagnostic in found)
         {
-            keys.UnionWith((await OfferedAsync(document, diagnostic, token).ConfigureAwait(false)).Select(action => action.EquivalenceKey));
+            offers.Add(new Offer(diagnostic, [.. (await OfferedAsync(document, diagnostic, token).ConfigureAwait(false)).Select(action => action.EquivalenceKey)]));
         }
 
-        return keys;
+        return offers;
     });
 
     private async Task<List<CodeAction>> OfferedAsync(Document document, Diagnostic diagnostic, CancellationToken token)
     {
         List<CodeAction> actions = [];
-        if (fix is not null && diagnostic.Location.IsInSource && fix.FixableDiagnosticIds.Contains(diagnostic.Id))
+        if (IsFixable(diagnostic))
         {
-            await fix.RegisterCodeFixesAsync(new CodeFixContext(document, diagnostic, (action, _) => actions.Add(action), token)).ConfigureAwait(false);
+            await fix!.RegisterCodeFixesAsync(new CodeFixContext(document, diagnostic, (action, _) => actions.Add(action), token)).ConfigureAwait(false);
         }
 
         return [.. actions.SelectMany(Leaves)];
@@ -292,6 +315,8 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
 
     private static Failure Threw(string who, Exception exception) =>
         new($"{who} threw {exception.GetType()}", $"The {who} threw {exception.GetType()}: {exception.Message}\n{exception.StackTrace?.Split('\n')[0].Trim()}", inner: exception);
+
+    private sealed record Offer(Diagnostic Finding, List<string?> Keys);
 
     private sealed class Found(ImmutableArray<Diagnostic> found) : FixAllContext.DiagnosticProvider
     {

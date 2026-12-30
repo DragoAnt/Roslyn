@@ -41,6 +41,15 @@ public sealed class GeneratorCheckTests
             .Should().StartWith("The step 'Names' is not cached: 2 of 2 outputs are not the same");
 
     [Fact]
+    public void An_output_that_is_made_again_after_every_edit_fails()
+    {
+        Fails(new Joined(), Shop, [Step]).Message.Should().StartWith("An output of the generator is made again after an edit that does not matter: SourceOutput is Modified.");
+
+        var edit = new GeneratorCheckOptions { Edit = all => all.AddSyntaxTrees(CSharpSyntaxTree.ParseText("enum E { }", new CSharpParseOptions(LanguageVersion.CSharp12))) };
+        GeneratorCheck.Run(new Joined(), Shop, [Step], edit).GeneratedTrees.Should().ContainSingle();
+    }
+
+    [Fact]
     public void An_own_edit_replaces_the_comment()
     {
         var generator = new Classes<string>((node, _) => node.ToString());
@@ -152,6 +161,14 @@ public sealed class GeneratorCheckTests
             context.RegisterSourceOutput(
                 context.CompilationProvider.Select((all, _) => all.AssemblyName).WithTrackingName(Step),
                 (output, _) => output.ReportDiagnostic(Diagnostic.Create(_descriptor, Location.None)));
+    }
+
+    private sealed class Joined : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context) =>
+            context.RegisterSourceOutput(
+                context.CompilationProvider.Select((all, _) => all.AssemblyName).WithTrackingName(Step).Combine(context.CompilationProvider),
+                (output, both) => output.AddSource("Name.g.cs", $"// {both.Left}"));
     }
 
     private sealed class FileNames : IIncrementalGenerator
