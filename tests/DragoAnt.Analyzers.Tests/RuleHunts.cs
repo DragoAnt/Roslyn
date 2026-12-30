@@ -80,3 +80,14 @@ public sealed class SwallowedErrorHunts : RuleHunts<SwallowedErrorAnalyzer>
 
     protected override string Change(string source, Random random) => InBlocks(source, random, Tries);
 }
+
+public sealed class IgnoredResultHunts : RuleHunts<IgnoredResultAnalyzer>
+{
+    private static readonly string[] Calls =
+    [
+        " new System.Net.Http.HttpClient().GetAsync(\"/\"); ", " System.Text.RegularExpressions.Regex.Match(\"a\", \"b\"); ", " _ = System.Text.RegularExpressions.Regex.Match(\"a\", \"b\"); ",
+        " Missing(5); ", " Missing?.Run().Run(); ", " (await Missing()).Run(); ",
+    ];
+
+    protected override string Change(string source, Random random) => InBlocks(source, random, Calls);
+}
