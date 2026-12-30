@@ -52,6 +52,19 @@ public sealed class ChildProcessTests
         Directory.Delete(folder, recursive: true);
     }
 
+    [Fact]
+    public async Task Nothing_is_added_to_the_output_of_a_program()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Only macOS starts a program through a shell.");
+        var cancel = TestContext.Current.CancellationToken;
+        for (var run = 0; run < 100; run++)
+        {
+            using var program = Process.Start(new ProcessStartInfo("true") { UseShellExecute = false, RedirectStandardError = true }.EndsWithThisProcess())!;
+            (await program.StandardError.ReadToEndAsync(cancel)).Should().BeEmpty();
+            await program.WaitForExitAsync(cancel);
+        }
+    }
+
     private static async Task Until(Func<bool> done, TimeSpan limit, CancellationToken cancel)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
