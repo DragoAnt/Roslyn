@@ -148,6 +148,11 @@ public sealed class CommentSaysWhyTests
         $"public class Cart\n{{\n{expected}    public int Size = 1;\n}}\n");
 
     [Fact]
+    public Task Behind_a_bracket_no_space_stays() => Fixes(
+        "public class Cart\n{\n    public int Limit() { return System.Math.Abs({|DA0001:/* the limit */|} 5); }\n}\n",
+        "public class Cart\n{\n    public int Limit() { return System.Math.Abs(5); }\n}\n");
+
+    [Fact]
     public Task Code_without_a_space_behind_the_comment_does_not_join() => Fixes(
         """
         public class Cart
