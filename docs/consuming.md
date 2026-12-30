@@ -21,7 +21,7 @@ In the project of the analyzer, generator or code fix (not in the package that s
 | Role | `DragoAntRoslynSharedParts` | Compiled in |
 | --- | --- | --- |
 | Analyzer | `Common` | `SyntaxHelpers`, `OperationHelpers`, `LocationHelpers`, `SiteHelpers`, `DiagnosticHelpers`, `BuildProperties` |
-| Analyzer that collects data | `Common;Collecting` | what an analyzer gets, `FaultLog`, `PackageMap` and `JsonTextWriter` |
+| Analyzer that collects data | `Common;Collecting` | what an analyzer gets, `FaultLog`, `PackageMap`, `DocumentFile` and `JsonTextWriter` ([a complete example](./collecting.md)) |
 | Source generator | `Common;Generators` | what an analyzer gets and `EquatableArray<T>` |
 | Code fix | `Common;CodeFixes` | what an analyzer gets and `LiteralRewriter` (it needs [Microsoft.CodeAnalysis.CSharp.Workspaces](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp.Workspaces), which only a code fix references) |
 | Any of them, with `record` or `init` on `netstandard2.0` | add `Polyfills` | `IsExternalInit`. Leave it out when another package, such as PolySharp, brings it |

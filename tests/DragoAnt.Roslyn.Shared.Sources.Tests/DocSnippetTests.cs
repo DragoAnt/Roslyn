@@ -6,7 +6,7 @@ namespace DragoAnt.Roslyn.Shared.Tests;
 
 public sealed partial class DocSnippetTests
 {
-    private static readonly string[] Documents = ["README.md", "docs/consuming.md"];
+    private static readonly string[] Documents = ["README.md", "docs/consuming.md", "docs/collecting.md"];
 
     public static TheoryData<string, int> Snippets()
     {

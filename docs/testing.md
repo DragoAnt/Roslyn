@@ -105,7 +105,7 @@ The return value is the result of the second run, for a look at the generated so
 
 ## Analyzers that collect data
 
-`AnalyzerRun` runs an analyzer with what a build gives it: MSBuild properties, additional files, and the finished assemblies of other projects. It is for an analyzer that writes down what it sees, where the test looks at the properties of a diagnostic and not at its place:
+`AnalyzerRun` runs an analyzer with what a build gives it: MSBuild properties, additional files, and the finished assemblies of other projects. It is for an analyzer that [writes down what it sees](./collecting.md), where the test looks at the properties of a diagnostic and not at its place:
 
 ```csharp
 public class MyAnalyzerCollects
