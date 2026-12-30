@@ -46,6 +46,10 @@ public sealed class CommentSaysWhyCodeFix : CodeFixProvider
         var delete = string.IsNullOrWhiteSpace(before) && string.IsNullOrWhiteSpace(after)
             ? TextSpan.FromBounds(first.Start, last.EndIncludingLineBreak)
             : TextSpan.FromBounds(first.Start + before.TrimEnd().Length, comment.End);
-        return document.WithText(text.Replace(delete, string.Empty));
+
+        // WHY: "return /* one */1" without its comment would be "return1".
+        var joins = delete.Start > first.Start && comment.End < last.End
+            && !" \t)],;".Contains(text[comment.End]) && !"([".Contains(text[delete.Start - 1]);
+        return document.WithText(text.Replace(delete, joins ? " " : string.Empty));
     }
 }

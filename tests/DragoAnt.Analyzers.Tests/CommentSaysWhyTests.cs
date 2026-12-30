@@ -41,6 +41,13 @@ public sealed class CommentSaysWhyTests
         }
         """);
 
+    [Theory]
+    [InlineData("// WHY: the order service rejects more than five\n    // since 2024")]
+    [InlineData("// TODO: ask the order team")]
+    public Task A_reason_below_an_empty_comment_stays(string reason) => Fixes(
+        $"public class Cart\n{{\n    {{|DA0001:// The limit|}}\n    {reason}\n    public int Limit = 5;\n}}\n",
+        $"public class Cart\n{{\n    {reason}\n    public int Limit = 5;\n}}\n");
+
     [Fact]
     public Task Behind_code_the_code_stays() => Fixes(
         """
@@ -70,6 +77,23 @@ public sealed class CommentSaysWhyTests
         public class Cart
         {
             public void Add(int id) { }
+        }
+        """);
+
+    [Fact]
+    public Task Code_without_a_space_behind_the_comment_does_not_join() => Fixes(
+        """
+        public class Cart
+        {
+            public int Limit() { return {|DA0001:/* the default */|}5; }
+            public int Size() { int{|DA0001:/* one */|}size = 1; return size; }
+        }
+        """,
+        """
+        public class Cart
+        {
+            public int Limit() { return 5; }
+            public int Size() { int size = 1; return size; }
         }
         """);
 
@@ -108,23 +132,9 @@ public sealed class CommentSaysWhyTests
     {
         foreach (var rule in new CommentSaysWhyAnalyzer().SupportedDiagnostics)
         {
-            var page = Path.Combine(Repository, "docs", "rules", rule.Id + ".md");
+            var page = Path.Combine(Repository.Root, "docs", "rules", rule.Id + ".md");
             Assert.StartsWith($"# {rule.Id}: ", await File.ReadAllTextAsync(page), StringComparison.Ordinal);
             Assert.EndsWith($"/docs/rules/{rule.Id}.md", rule.HelpLinkUri, StringComparison.Ordinal);
-        }
-    }
-
-    private static string Repository
-    {
-        get
-        {
-            var folder = new DirectoryInfo(AppContext.BaseDirectory);
-            while (!File.Exists(Path.Combine(folder.FullName, "DragoAnt.Roslyn.slnx")))
-            {
-                folder = folder.Parent ?? throw new InvalidOperationException("The tests run outside the repository.");
-            }
-
-            return folder.FullName;
         }
     }
 

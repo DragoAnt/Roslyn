@@ -68,31 +68,31 @@ public sealed class CommentSaysWhyAnalyzer : DiagnosticAnalyzer
         && text.ToString(new TextSpan(trivia.SpanStart, Math.Min(3, trivia.Span.Length))) is not ("///" or "/**");
 
     // WHY: lines of // below each other are one comment, and only the first of them has the prefix.
+    // A line that has the prefix itself starts a new one, or the fix would delete a reason together with the line above it.
     private static bool Continues(TextSpan previous, SyntaxTrivia next, SourceText text) =>
         next.IsKind(SyntaxKind.SingleLineCommentTrivia)
         && text[previous.Start + 1] == '/'
         && text.Lines.IndexOf(next.SpanStart) == text.Lines.IndexOf(previous.End) + 1
         && StandsAlone(previous.Start, text)
-        && StandsAlone(next.SpanStart, text);
+        && StandsAlone(next.SpanStart, text)
+        && !MayStay(next.Span, text);
 
     private static bool StandsAlone(int start, SourceText text) =>
         string.IsNullOrWhiteSpace(text.ToString(TextSpan.FromBounds(text.Lines.GetLineFromPosition(start).Start, start)));
 
     private static void Check(TextSpan? comment, SourceText text, SyntaxTreeAnalysisContext context)
     {
-        if (comment is not { } span)
+        if (comment is { } span && !MayStay(span, text))
         {
-            return;
+            context.ReportDiagnostic(DiagnosticHelpers.Create(Rule, Location.Create(context.Tree, span)));
         }
+    }
 
-        var words = text.ToString(span).TrimStart('/', '*', ' ', '\t');
-        if (words.StartsWith("WHY:", StringComparison.Ordinal)
+    private static bool MayStay(TextSpan comment, SourceText text)
+    {
+        var words = text.ToString(comment).TrimStart('/', '*', ' ', '\t');
+        return words.StartsWith("WHY:", StringComparison.Ordinal)
             || words.StartsWith("TODO", StringComparison.Ordinal)
-            || ForTools.Any(prefix => words.StartsWith(prefix, StringComparison.Ordinal)))
-        {
-            return;
-        }
-
-        context.ReportDiagnostic(DiagnosticHelpers.Create(Rule, Location.Create(context.Tree, span)));
+            || ForTools.Any(prefix => words.StartsWith(prefix, StringComparison.Ordinal));
     }
 }

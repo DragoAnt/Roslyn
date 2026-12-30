@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
 ### Added
 
 - **A second package, DragoAnt.Analyzers**, with its first rule and fix: [DA0001](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0001.md), a comment starts with `WHY:` and gives a reason, or it goes.
