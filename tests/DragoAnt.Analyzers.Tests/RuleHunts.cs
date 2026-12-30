@@ -69,3 +69,14 @@ public sealed class SuppressionSaysWhyHunts : RuleHunts<SuppressionSaysWhyAnalyz
 
     protected override string Change(string source, Random random) => InBlocks(source, random, Pragmas);
 }
+
+public sealed class SwallowedErrorHunts : RuleHunts<SwallowedErrorAnalyzer>
+{
+    private static readonly string[] Tries =
+    [
+        " try { } catch { } ", " try { return; } catch (System.Exception) { return; } ", " try { } catch (System.Exception error) when (error is null) { } ",
+        " try { } catch { // why\n } ", " try { Dispose(); } catch { } finally { try { } catch { } } ", " try { } catch (Missing) { throw; } ",
+    ];
+
+    protected override string Change(string source, Random random) => InBlocks(source, random, Tries);
+}

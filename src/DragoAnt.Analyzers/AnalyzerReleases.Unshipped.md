@@ -6,3 +6,4 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 DA0002  | Suppressions | Warning | A switched-off warning says why
+DA0003  | Errors | Warning | An error does not disappear

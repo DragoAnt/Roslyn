@@ -16,6 +16,7 @@ It is a development dependency: nothing of it reaches the users of your package.
 | --- | --- | --- | --- |
 | [DA0001](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0001.md) | A comment starts with `WHY:` and gives a reason, or it goes | Warning | deletes it |
 | [DA0002](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0002.md) | A risky warning that is switched off in the code says why | Warning | by hand |
+| [DA0003](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0003.md) | A `catch` of every error logs it, throws it on, or says why it drops it | Warning | by hand |
 
 ```csharp
 // Take five items                                          <- DA0001
