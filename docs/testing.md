@@ -28,7 +28,7 @@ You choose the rest in `RuleHuntOptions`:
 
 ## Put something in the way
 
-`RuleHunt.Salt` puts pieces of text between tokens, at up to 20 random places per file. Comments in unusual places break many fixes:
+`RuleHunt.Salt` puts pieces of text between tokens, at up to 20 random places per file. A piece that would change the tokens or the directives of the code is left out, so `#if` or `#pragma` as a piece does nothing; put those in with an own `Change`. Comments in unusual places break many fixes:
 
 ```csharp
 public class CommentsEverywhere
