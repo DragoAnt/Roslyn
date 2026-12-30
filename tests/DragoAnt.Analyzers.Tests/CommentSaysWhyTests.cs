@@ -182,6 +182,9 @@ public sealed class CommentSaysWhyTests
     [InlineData("// cSpell:disable-next-line")]
     [InlineData("// Stryker disable once all")]
     [InlineData("// @formatter:off")]
+    [InlineData("// editorconfig-checker-disable")]
+    [InlineData("// prettier-ignore")]
+    [InlineData("// pragma: allowlist secret")]
     public async Task What_is_allowed_is_not_reported(string comment)
     {
         var source = $"public class Cart\n{{\n    {comment}\n    public int Limit = 5;\n}}\n";
