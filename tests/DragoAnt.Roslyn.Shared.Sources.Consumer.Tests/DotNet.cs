@@ -60,7 +60,6 @@ internal static class DotNet
             throw;
         }
 
-        process.WaitForExit();
         lock (output)
         {
             return new DotNetResult(string.Join(' ', arguments), process.ExitCode, output.ToString());

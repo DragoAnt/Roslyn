@@ -4,7 +4,7 @@ Issues and pull requests are welcome. For anything larger than a small fix, open
 
 ## Build and test
 
-The shared MSBuild settings come from [DragoAnt.Build.Sdk](https://github.com/DragoAnt/Build.Sdk), pinned in `global.json`, so a plain clone builds:
+The shared MSBuild settings come from [DragoAnt.Build.Sdk.Own](https://github.com/DragoAnt/Build.Sdk.Own), pinned in `global.json`, so a plain clone builds:
 
 ```sh
 git clone https://github.com/DragoAnt/Roslyn.git
