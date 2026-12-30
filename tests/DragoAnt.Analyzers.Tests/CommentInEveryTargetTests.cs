@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
@@ -136,7 +137,7 @@ public sealed class CommentInEveryTargetTests
 
     private sealed class Found : FixAllContext.DiagnosticProvider
     {
-        private readonly Dictionary<ProjectId, IEnumerable<Diagnostic>> _known = [];
+        private readonly ConcurrentDictionary<ProjectId, IEnumerable<Diagnostic>> _known = new();
 
         public override async Task<IEnumerable<Diagnostic>> GetAllDiagnosticsAsync(Project project, CancellationToken cancellationToken)
         {
