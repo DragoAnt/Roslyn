@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **A second package, DragoAnt.Analyzers**, with its first rule and fix: [DA0001](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0001.md), a comment starts with `WHY:` and gives a reason, or it goes.
+- **A second package, DragoAnt.Analyzers**, with its first rule and fix: [DA0001](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0001.md), a comment starts with `WHY:` and gives a reason, or it goes. `DA0001.kept_prefixes` in an `.editorconfig` names more comments that may stay.
 
 ### Changed
 

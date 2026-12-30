@@ -24,6 +24,13 @@ var page = items.Take(5);
 var page = items.Take(5);
 ```
 
+Other prefixes that may stay, for your team or a tool, go into `.editorconfig`; `WHY:`, `TODO` and the comments of well-known tools stay anyway:
+
+```ini
+[*.cs]
+DA0001.kept_prefixes = SAFETY:, NOTE(perf):, my-tool-directive
+```
+
 ## Start in a repository with many comments
 
 The first build can report hundreds. Make the rule a suggestion for the start, then fix one project after the other:
