@@ -91,3 +91,14 @@ public sealed class IgnoredResultHunts : RuleHunts<IgnoredResultAnalyzer>
 
     protected override string Change(string source, Random random) => InBlocks(source, random, Calls);
 }
+
+public sealed class ExceptionSaysWhatHunts : RuleHunts<ExceptionSaysWhatAnalyzer>
+{
+    private static readonly string[] Throws =
+    [
+        " if (true) { throw new System.InvalidOperationException(); } ", " if (true) { throw new System.Exception(\"\"); } ", " if (true) { throw new Missing(); } ",
+        " if (true) { throw new(); } ", " if (true) { throw; } ", " var x = 5 > 4 ? 1 : throw new System.FormatException(null); ",
+    ];
+
+    protected override string Change(string source, Random random) => InBlocks(source, random, Throws);
+}

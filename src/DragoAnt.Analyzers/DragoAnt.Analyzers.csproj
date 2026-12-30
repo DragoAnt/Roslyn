@@ -3,8 +3,8 @@
   <Import Project="$(CodeAnalyzerCommonPropsPath)" />
 
   <PropertyGroup>
-    <Description>Rules for .NET code that people and coding agents write together: each finding says what is wrong and what to do. A comment says why, a warning that is switched off too, and an error does not disappear.</Description>
-    <PackageTags>roslyn;analyzers;code-fixes;agents;comments</PackageTags>
+    <Description>Rules for .NET code that people and coding agents write together: each finding says what is wrong and what to do. A comment says why, a warning that is switched off too, an error does not disappear, a result is looked at, and an exception says what went wrong.</Description>
+    <PackageTags>roslyn;analyzers;code-fixes;agents;comments;exceptions</PackageTags>
   </PropertyGroup>
 
   <Import Project="../DragoAnt.Roslyn.Shared.Sources/build/DragoAnt.Roslyn.Shared.Sources.targets" />

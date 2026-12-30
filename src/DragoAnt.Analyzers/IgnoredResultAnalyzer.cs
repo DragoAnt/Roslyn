@@ -28,8 +28,6 @@ public sealed class IgnoredResultAnalyzer : DiagnosticAnalyzer
         description: "The call does not throw, so the code goes on as if it had worked.",
         helpLinkUri: "https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0004.md");
 
-    private static readonly ImmutableArray<string> TestFrameworks = ImmutableArray.Create("xunit.", "nunit.framework", "Microsoft.VisualStudio.TestPlatform.TestFramework", "MSTest.", "TUnit.");
-
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 
@@ -41,7 +39,7 @@ public sealed class IgnoredResultAnalyzer : DiagnosticAnalyzer
         context.RegisterCompilationStartAction(start =>
         {
             // WHY: a test calls things to see what follows, and what follows is what it checks.
-            if (start.Compilation.ReferencedAssemblyNames.Any(IsTestFramework))
+            if (TestProjects.Contain(start.Compilation))
             {
                 return;
             }
@@ -50,9 +48,6 @@ public sealed class IgnoredResultAnalyzer : DiagnosticAnalyzer
             start.RegisterOperationAction(operation => Check(operation, results), OperationKind.ExpressionStatement);
         });
     }
-
-    private static bool IsTestFramework(AssemblyIdentity assembly) =>
-        TestFrameworks.Any(start => assembly.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase));
 
     private static void Check(OperationAnalysisContext context, ResultTypes results)
     {
