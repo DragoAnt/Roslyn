@@ -20,9 +20,11 @@ In the project of the analyzer, generator or code fix (not in the package that s
 
 | Role | `DragoAntRoslynSharedParts` | Compiled in |
 | --- | --- | --- |
-| Analyzer | `Common` | `SyntaxHelpers`, `LocationHelpers`, `DiagnosticHelpers` |
-| Source generator | `Common;Generators` | the above and `EquatableArray<T>` |
-| Code fix | `Common;CodeFixes` | the above and `LiteralRewriter` (it needs [Microsoft.CodeAnalysis.CSharp.Workspaces](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp.Workspaces), which only a code fix references) |
+| Analyzer | `Common` | `SyntaxHelpers`, `OperationHelpers`, `LocationHelpers`, `SiteHelpers`, `DiagnosticHelpers`, `BuildProperties` |
+| Analyzer that collects data | `Common;Collecting` | what an analyzer gets and `JsonTextWriter` |
+| Source generator | `Common;Generators` | what an analyzer gets and `EquatableArray<T>` |
+| Code fix | `Common;CodeFixes` | what an analyzer gets and `LiteralRewriter` (it needs [Microsoft.CodeAnalysis.CSharp.Workspaces](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp.Workspaces), which only a code fix references) |
+| Any of them, with `record` or `init` on `netstandard2.0` | add `Polyfills` | `IsExternalInit`. Leave it out when another package, such as PolySharp, brings it |
 
 The property may be set anywhere in the project's evaluation — the csproj, `Directory.Build.props` or `Directory.Build.targets` — because the package reads it when it adds its items. An unknown part name raises warning `DARS001`.
 
@@ -57,11 +59,11 @@ Point the package's targets at a local clone of [DragoAnt/Roslyn](https://github
 </PropertyGroup>
 ```
 
-The folder must hold `Common/`, and `Generators/` and `CodeFixes/` for those parts; a folder without `Common` raises warning `DARS002`. When a project imports the targets twice (the package and a checkout copy), only the first import adds items.
+The folder must hold `Common/` and a folder for each other part you name; a folder without `Common` raises warning `DARS002`. When a project imports the targets twice (the package and a checkout copy), only the first import adds items.
 
 ## Properties
 
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `DragoAntRoslynSharedParts` | empty (`Common` only) | `;`-separated parts: `Common`, `Generators`, `CodeFixes` |
+| `DragoAntRoslynSharedParts` | empty (`Common` only) | `;`-separated parts: `Common`, `Generators`, `CodeFixes`, `Collecting`, `Polyfills` |
 | `DragoAntRoslynSharedSourceRoot` | the package's `src/` | the folder the parts are compiled from |
