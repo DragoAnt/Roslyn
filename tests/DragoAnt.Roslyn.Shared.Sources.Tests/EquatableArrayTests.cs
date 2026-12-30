@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using DragoAnt.Roslyn.Testing;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -86,20 +87,19 @@ public sealed class EquatableArrayTests
     [Fact]
     public void AnIncrementalModelBuiltFromIt_IsCachedWhenAnUnrelatedFileChanges()
     {
-        GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            [new NamesGenerator().AsSourceGenerator()],
-            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
         var compilation = TestCompilation.Create("class Alpha { } class Beta { }", "class Other { }");
 
-        driver = driver.RunGenerators(compilation);
-        var changed = compilation.ReplaceSyntaxTree(
-            compilation.SyntaxTrees.Last(), CSharpSyntaxTree.ParseText("class Other { int F; }", path: "Source1.cs"));
-        var result = driver.RunGenerators(changed).GetRunResult().Results.Single();
+        var result = GeneratorCheck.Run(new NamesGenerator(), compilation, [NamesGenerator.Step], new GeneratorCheckOptions
+        {
+            Edit = all => all.ReplaceSyntaxTree(all.SyntaxTrees.Last(), CSharpSyntaxTree.ParseText("class Other { int F; }", path: "Source1.cs")),
+        });
 
-        result.TrackedSteps[NamesGenerator.Step].SelectMany(s => s.Outputs).Select(o => o.Reason)
-            .Should().OnlyContain(r => r == IncrementalStepRunReason.Cached || r == IncrementalStepRunReason.Unchanged);
-        result.GeneratedSources.Single().SourceText.ToString().Should().Contain("Alpha,Beta");
+        result.GeneratedTrees.Single().ToString().Should().Contain("Alpha,Beta");
     }
+
+    [Fact]
+    public void AnIncrementalModelBuiltFromIt_IsCachedWhenEveryFileGetsAComment() =>
+        GeneratorCheck.Run(new NamesGenerator(), TestCompilation.Create("class Alpha { } class Beta { }", "class Other { }"), [NamesGenerator.Step]);
 
     private sealed class NamesGenerator : IIncrementalGenerator
     {

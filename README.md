@@ -9,12 +9,13 @@ Source-only helpers for Roslyn analyzers, source generators and code fixes: each
 ![Roslyn](https://img.shields.io/badge/Roslyn-5.0%2B%20%7C%20netstandard2.0-512BD4)
 <!-- /nuget:skip -->
 
-## Two packages
+## Three packages
 
 | Package | For |
 | --- | --- |
 | [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources) | who writes an analyzer, a source generator or a code fix: this page |
 | [DragoAnt.Analyzers](./src/DragoAnt.Analyzers/package.readme.md) | every .NET repository: rules for code that people and coding agents write together. It is built on the first package, so it is the example too. First rule: [a comment says why](./docs/rules/DA0001.md) |
+| [DragoAnt.Roslyn.Testing](./src/DragoAnt.Roslyn.Testing/package.readme.md) | who tests an analyzer, a fix or a generator: runs it over real and over broken code and checks what must always hold ([testing](./docs/testing.md)) |
 
 ## Overview
 

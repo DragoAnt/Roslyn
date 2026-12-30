@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DragoAnt.Roslyn.Shared.Sources.Host/DragoAnt.Roslyn.Shared.Sources.Host.csproj" />
+    <ProjectReference Include="../../src/DragoAnt.Roslyn.Testing/DragoAnt.Roslyn.Testing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />

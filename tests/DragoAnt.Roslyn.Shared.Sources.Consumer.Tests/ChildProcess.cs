@@ -6,6 +6,7 @@ namespace DragoAnt.Roslyn.Shared.Consumer.Tests;
 internal static class ChildProcess
 {
     // WHY: macOS can't tie a child to its parent. The shell waits on a pipe that closes when the parent is gone, however it went.
+    // Its own error output closes before it stops the guard: the shell of macOS reports that, into the output of the program.
     private const string EndWithParent = """
         exec 3<&0
         "$@" </dev/null 3<&- &
@@ -15,7 +16,8 @@ internal static class ChildProcess
         exec 3<&-
         wait "$child"
         code=$?
-        kill "$guard" 2>/dev/null
+        exec 2>/dev/null
+        kill "$guard"
         exit "$code"
         """;
 

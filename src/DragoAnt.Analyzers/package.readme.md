@@ -1,6 +1,6 @@
 # DragoAnt.Analyzers
 
-Rules for .NET code that people and coding agents write together. An agent forgets a written rule, but it reads every warning of the build. So each finding says what is wrong and what to do, and comes with an automatic fix.
+Rules for .NET code that people and coding agents write together. An agent forgets a written rule, but it reads every warning of the build. So each finding says what is wrong and what to do. Where no tool can know the answer, like the reason for something, there is no automatic fix.
 
 ## Install
 
@@ -15,6 +15,10 @@ It is a development dependency: nothing of it reaches the users of your package.
 | Id | Rule | Severity | Fix |
 | --- | --- | --- | --- |
 | [DA0001](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0001.md) | A comment starts with `WHY:` and gives a reason, or it goes | Warning | deletes it |
+| [DA0002](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0002.md) | A risky warning that is switched off in the code says why | Warning | by hand |
+| [DA0003](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0003.md) | A `catch` of every error logs it, throws it on, or says why it drops it | Warning | by hand |
+| [DA0004](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0004.md) | A result that can say "failed", like `IdentityResult`, is looked at | Warning | by hand |
+| [DA0005](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0005.md) | An exception has a message that says what went wrong | Warning | by hand |
 
 ```csharp
 // Take five items                                          <- DA0001
@@ -24,7 +28,21 @@ var page = items.Take(5);
 var page = items.Take(5);
 ```
 
-Other prefixes that may stay, for your team or a tool, go into `.editorconfig`; `WHY:`, `TODO` and the comments of well-known tools stay anyway:
+The other rules are about what an agent does to get a build green, or forgets:
+
+```csharp
+#pragma warning disable CA2000
+//                      ^ DA0002: why?
+
+try { return await orders.LoadAsync(id); }
+catch (Exception) { return null; }                    // <- DA0003: nobody hears of the error
+
+await users.SetTwoFactorEnabledAsync(user, true);     // <- DA0004: did it work?
+
+throw new InvalidOperationException();                // <- DA0005: what is invalid?
+```
+
+For DA0001, other prefixes that may stay, for your team or a tool, go into `.editorconfig`; `WHY:`, `TODO` and the comments of well-known tools stay anyway:
 
 ```ini
 [*.cs]
@@ -33,7 +51,7 @@ DA0001.kept_prefixes = SAFETY:, NOTE(perf):, my-tool-directive
 
 ## Start in a repository with many comments
 
-The first build can report hundreds. Make the rule a suggestion for the start, then fix one project after the other:
+The first build can report hundreds. Make DA0001 a suggestion for the start, then fix one project after the other:
 
 ```sh
 dotnet format analyzers src/App --diagnostics DA0001 --severity info

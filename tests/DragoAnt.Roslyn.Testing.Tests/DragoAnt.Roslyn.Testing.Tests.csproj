@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The rules, fixes and generators here are test fixtures, never shipped or loaded by a compiler. -->
+    <NoWarn>$(NoWarn);RS1001;RS1010;RS1016;RS1036;RS1038;RS1041;RS2008</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DragoAnt.Roslyn.Testing/DragoAnt.Roslyn.Testing.csproj" />
+  </ItemGroup>
+
+</Project>
