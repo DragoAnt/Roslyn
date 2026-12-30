@@ -1,11 +1,8 @@
 <Project>
   <PropertyGroup>
-    <DASDK_OwnerDefaults>true</DASDK_OwnerDefaults>
-    <DASDK_Module_Roslyn>true</DASDK_Module_Roslyn>
+    <DA_Team>generators</DA_Team>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
-    <!-- NU5128: a package without lib/. -->
-    <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
 
-  <Import Project="Sdk.props" Sdk="DragoAnt.Build.Sdk" />
+  <Import Project="Sdk.props" Sdk="DragoAnt.Build.Sdk.Own" />
 </Project>
