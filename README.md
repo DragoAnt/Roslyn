@@ -42,6 +42,7 @@ Source-only helpers for Roslyn analyzers, source generators and code fixes: each
 | `Generators` | `EquatableArray<T>` | an array compared by its items, for incremental-generator models that cache |
 | `CodeFixes` | `LiteralRewriter` | replaces a string literal in a document, keeping its trivia |
 | `Collecting` | `JsonTextWriter` | writes JSON on `netstandard2.0` without `System.Text.Json`, which an analyzer can't bring along |
+| `Collecting` | `FaultLog` | wraps the callbacks of an analyzer that must never stop a build; one diagnostic at the end says how many failed and which was the first |
 | `Polyfills` | `IsExternalInit` | lets a `netstandard2.0` project use `record` and `init`. A part of its own, because a package such as PolySharp brings it too |
 
 ## Install

@@ -30,6 +30,9 @@ internal static class SiteHelpers
         return file.Length > folder.Length && file.StartsWith(folder, StringComparison.OrdinalIgnoreCase) ? file.Substring(folder.Length) : null;
     }
 
+    /// <summary>The name of the file without its folders, for a path of any system. <c>Path.GetFileName</c> splits only at what its own system knows.</summary>
+    public static string GetFileName(string path) => path.Substring(path.LastIndexOfAny(['/', '\\']) + 1);
+
     /// <summary>
     /// <c>Namespace.Type&lt;T&gt;.Member</c> for <paramref name="symbol"/> or the member around it: a lambda or a local function counts for its
     /// method, an accessor for its property or event, a constructor has the name of its type. <see langword="null"/> outside a member.

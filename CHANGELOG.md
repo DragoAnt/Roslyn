@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Helpers for analyzers that collect data** instead of reporting findings, in DragoAnt.Roslyn.Shared.Sources:
   - in `Common`: `BuildProperties`, `OperationHelpers` and `SiteHelpers`;
-  - in the new part `Collecting`: `JsonTextWriter`;
+  - in the new part `Collecting`: `JsonTextWriter`, and `FaultLog`, which notes what fails in the callbacks and reports it once;
   - the new part `Polyfills`: `record` and `init` on `netstandard2.0`.
 - **A third package, DragoAnt.Roslyn.Testing**, for tests that need no example ([testing](https://github.com/DragoAnt/Roslyn/blob/main/docs/testing.md)). `RuleHunt` runs a rule and its fix over real and over broken code and shows the smallest code that fails. `GeneratorCheck` checks that a generator caches, holds no symbols and produces code that compiles.
 - **Four rules in DragoAnt.Analyzers**, all warnings without an automatic fix:

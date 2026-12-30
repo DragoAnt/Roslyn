@@ -22,6 +22,12 @@ public sealed class SiteHelpersTests
         SiteHelpers.GetRelativePath(root, path).Should().Be(expected);
 
     [Theory]
+    [InlineData("/repo/Cart.cs")]
+    [InlineData(@"C:\repo\Cart.cs")]
+    [InlineData("Cart.cs")]
+    public void GetFileName_KnowsBothSeparators(string path) => SiteHelpers.GetFileName(path).Should().Be("Cart.cs");
+
+    [Theory]
     [InlineData("in method", "Northwind.Cart<T>.Fill")]
     [InlineData("in lambda", "Northwind.Cart<T>.Fill")]
     [InlineData("in local function", "Northwind.Cart<T>.Fill")]
