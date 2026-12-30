@@ -40,6 +40,9 @@ internal static class DotNet
         start.Environment["DOTNET_NOLOGO"] = "1";
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
 
+        // WHY: with the server of .NET SDK 11, one of several commands at a time ends now and then with exit code 1 and no output on macOS.
+        start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "false";
+
         var output = new StringBuilder();
         using var process = new Process { StartInfo = start.EndsWithThisProcess() };
         process.OutputDataReceived += (_, e) => Append(output, e.Data);
