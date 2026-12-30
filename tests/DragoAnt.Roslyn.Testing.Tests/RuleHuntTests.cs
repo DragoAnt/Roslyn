@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace DragoAnt.Roslyn.Testing.Tests;
 
@@ -109,6 +110,30 @@ public sealed class RuleHuntTests
         (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), ToGood, "#if bad\n#endif", options))).Message.Should().Contain("'#if bad' is now '#if good'");
     }
 
+    [Theory]
+    [InlineData("#pragma warning disable CS0169\nclass C { }", "class C { }\n#pragma warning disable CS0169")]
+    [InlineData("#nullable disable\nclass C { string a; }\nclass D { }", "class C { string a; }\n#nullable disable\nclass D { }")]
+    [InlineData("class C\n{\n#if X\n    off\n#endif\n    int a;\n}", "class C\n{\n    int a;\n#if X\n    off\n#endif\n}")]
+    public async Task Code_that_moves_across_a_directive_fails(string before, string after) =>
+        (await Fails(() => RuleHunt.RunAsync(new Rule(model => [new TextSpan(0, model.SyntaxTree.Length)]), new Fix(_ => after), before, new RuleHuntOptions { SameTokens = true })))
+            .Message.Should().StartWith("The fix changed the code itself: ").And.NotContain("''");
+
+    [Theory]
+    [InlineData("@\"a\nb\"")]
+    [InlineData("$@\"a\nb{1}\"")]
+    [InlineData("\"\"\"\n    a\n    b\n    \"\"\"")]
+    public async Task Other_line_ends_in_a_string_fail(string text)
+    {
+        var source = $"class C {{ string a = {text}; }}";
+        var options = new RuleHuntOptions { SameTokens = true };
+        var rule = new Rule(model => [new TextSpan(0, model.SyntaxTree.Length)]);
+
+        await RuleHunt.RunAsync(rule, new Fix(code => code.TrimEnd() + " "), source, options);
+
+        (await Fails(() => RuleHunt.RunAsync(rule, new Fix(code => code.ReplaceLineEndings("\n").TrimEnd() + " "), source, options)))
+            .Message.Should().StartWith("The fix changed the code itself: ").And.Contain("\\r\\n");
+    }
+
     [Fact]
     public async Task A_new_compiler_error_fails_and_an_old_one_does_not()
     {
@@ -124,8 +149,37 @@ public sealed class RuleHuntTests
     {
         var options = new RuleHuntOptions { NothingLeft = true };
 
-        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(bad => bad), Big, options))).Message.Should().StartWith("The rule still reports after the fix: T1 at ");
+        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(bad => bad + " "), Big, options))).Message.Should().StartWith("The rule still reports after the fix: T1 at ");
         (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(), Big, options))).Message.Should().StartWith("The rule still reports after the fix: T1 at ");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_fix_that_changes_nothing_fails(bool withFixAll) =>
+        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), new Fix(bad => bad) { WithFixAll = withFixAll }, Big))).Message.Should().StartWith("The fix is offered and changes nothing when");
+
+    [Fact]
+    public async Task A_fix_may_change_another_file_only()
+    {
+        var fix = new Fix(bad => bad) { WithFixAll = false, Elsewhere = document => document.Project.AddAdditionalDocument("names.txt", "bad").Project.GetDocument(document.Id)! };
+
+        (await RuleHunt.RunAsync(Rule.Word("bad"), fix, "class bad { }")).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_finding_may_stay_when_the_fix_did_its_part(bool withFixAll) =>
+        await RuleHunt.RunAsync(new Rule(model => [new TextSpan(0, model.SyntaxTree.Length)]), new Fix(code => code.Contains("// why?", StringComparison.Ordinal) ? code : "// why?\n" + code) { WithFixAll = withFixAll }, "class C { }");
+
+    [Fact]
+    public async Task A_fix_for_another_rule_is_refused()
+    {
+        var fix = new Fix(_ => throw new InvalidOperationException("never runs")) { Id = "OTHER" };
+
+        await FluentActions.Awaiting(() => RuleHunt.RunAsync(Rule.Word("bad"), fix, Big)).Should().ThrowAsync<ArgumentException>().WithMessage("The fix is for OTHER and the rule reports T1*");
+        await FluentActions.Awaiting(() => RuleHunt.RunBrokenAsync(Rule.Word("bad"), fix, Big)).Should().ThrowAsync<ArgumentException>();
     }
 
     [Fact]
@@ -254,6 +308,28 @@ public sealed class RuleHuntTests
         await RuleHunt.RunBrokenAsync(Rule.Word("bad"), ToGood, string.Empty);
         await RuleHunt.RunBrokenAsync(Rule.Word("bad"), ToGood, ";");
     }
+
+    [Theory]
+    [InlineData("// only a comment\n#pragma warning disable")]
+    [InlineData("/")]
+    [InlineData("")]
+    public async Task Broken_code_runs_the_rule_over_a_file_without_tokens(string source)
+    {
+        var runs = 0;
+        var rule = new Rule(_ =>
+        {
+            runs++;
+            return [];
+        });
+
+        await RuleHunt.RunBrokenAsync(rule, null, source);
+
+        runs.Should().BePositive();
+    }
+
+    [Fact]
+    public void Salt_needs_a_piece() =>
+        FluentActions.Invoking(() => RuleHunt.Salt(Big, new Random(1), [])).Should().ThrowExactly<ArgumentException>().WithMessage("Give at least one piece*");
 
     [Fact]
     public void Salt_puts_pieces_between_tokens_and_keeps_the_tokens()

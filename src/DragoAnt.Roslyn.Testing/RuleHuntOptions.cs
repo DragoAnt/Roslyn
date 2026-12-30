@@ -17,7 +17,7 @@ public sealed class RuleHuntOptions
     /// <summary>What the source is compiled against. Without it: the assemblies of the running test.</summary>
     public IReadOnlyList<MetadataReference>? References { get; init; }
 
-    /// <summary>The fix leaves every token and every directive as it was. For rules about comments and layout.</summary>
+    /// <summary>The fix leaves every token and every directive as it was, in the same order. For rules about comments and layout.</summary>
     public bool SameTokens { get; init; }
 
     /// <summary>The fix brings no compiler error: no error id is there more often than before.</summary>

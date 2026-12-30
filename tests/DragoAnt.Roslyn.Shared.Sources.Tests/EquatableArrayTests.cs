@@ -89,8 +89,10 @@ public sealed class EquatableArrayTests
     {
         var compilation = TestCompilation.Create("class Alpha { } class Beta { }", "class Other { }");
 
-        var result = GeneratorCheck.Run(new NamesGenerator(), compilation, [NamesGenerator.Step], edit: all => all.ReplaceSyntaxTree(
-            all.SyntaxTrees.Last(), CSharpSyntaxTree.ParseText("class Other { int F; }", path: "Source1.cs")));
+        var result = GeneratorCheck.Run(new NamesGenerator(), compilation, [NamesGenerator.Step], new GeneratorCheckOptions
+        {
+            Edit = all => all.ReplaceSyntaxTree(all.SyntaxTrees.Last(), CSharpSyntaxTree.ParseText("class Other { int F; }", path: "Source1.cs")),
+        });
 
         result.GeneratedTrees.Single().ToString().Should().Contain("Alpha,Beta");
     }

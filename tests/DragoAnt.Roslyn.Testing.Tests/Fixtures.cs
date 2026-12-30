@@ -44,7 +44,12 @@ internal sealed class Fix(params Func<string, string>[] replace) : CodeFixProvid
 {
     public bool WithFixAll { get; init; } = true;
 
-    public override ImmutableArray<string> FixableDiagnosticIds => ["T1"];
+    public string Id { get; init; } = "T1";
+
+    /// <summary>What the fix does outside the text of the file.</summary>
+    public Func<Document, Document> Elsewhere { get; init; } = document => document;
+
+    public override ImmutableArray<string> FixableDiagnosticIds => [Id];
 
     public override FixAllProvider? GetFixAllProvider() => WithFixAll ? WellKnownFixAllProviders.BatchFixer : null;
 
@@ -56,7 +61,7 @@ internal sealed class Fix(params Func<string, string>[] replace) : CodeFixProvid
             context.RegisterCodeFix(CodeAction.Create($"Fix {i}", async token =>
             {
                 var text = await context.Document.GetTextAsync(token);
-                return context.Document.WithText(text.Replace(context.Span, to(text.ToString(context.Span))));
+                return Elsewhere(context.Document.WithText(text.Replace(context.Span, to(text.ToString(context.Span)))));
             }, $"Fix {i}"), context.Diagnostics);
         }
 

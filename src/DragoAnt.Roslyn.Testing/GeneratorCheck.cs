@@ -9,14 +9,13 @@ namespace DragoAnt.Roslyn.Testing;
 public static class GeneratorCheck
 {
     /// <summary>
-    /// Runs the generator, edits the code, and runs it again. The generated code must compile; each named step must come from the cache in the
+    /// Runs the generator, edits the code, and runs it again. The generator must report no error; the generated code must compile; each named step must come from the cache in the
     /// second run; and no output of a named step may hold a compilation, symbol, syntax node, syntax tree, operation or semantic model.
     /// </summary>
     /// <param name="generator">The generator.</param>
     /// <param name="compilation">Code that gives every named step something to do.</param>
     /// <param name="steps">The names the generator gives its steps with <c>WithTrackingName</c>.</param>
-    /// <param name="edit">An edit that must not matter to the steps. Without it: a comment at the end of every file.</param>
-    /// <param name="configure">Gives the driver additional files or options.</param>
+    /// <param name="options">An own edit, additional files, and what is allowed.</param>
     /// <param name="cancellationToken">Stops the check.</param>
     /// <returns>The second run, for a look at the generated sources.</returns>
     /// <exception cref="RoslynTestingException">Something does not hold, or a step did not run, so that nothing was checked.</exception>
@@ -24,8 +23,7 @@ public static class GeneratorCheck
         IIncrementalGenerator generator,
         Compilation compilation,
         IReadOnlyList<string> steps,
-        Func<Compilation, Compilation>? edit = null,
-        Func<GeneratorDriver, GeneratorDriver>? configure = null,
+        GeneratorCheckOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         if (steps.Count == 0)
@@ -33,28 +31,29 @@ public static class GeneratorCheck
             throw new ArgumentException("Name at least one step, or nothing is checked. The generator names a step with WithTrackingName.", nameof(steps));
         }
 
-        var edited = (edit ?? CommentEveryFile)(compilation);
+        options ??= new GeneratorCheckOptions();
+        var edited = (options.Edit ?? CommentEveryFile)(compilation);
         if (ReferenceEquals(edited, compilation))
         {
-            throw new ArgumentException("The edit changed nothing, so the second run would always come from the cache.", nameof(edit));
+            throw new ArgumentException("The edit changed nothing, so the second run would always come from the cache.", nameof(options));
         }
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [generator.AsSourceGenerator()],
             parseOptions: compilation.SyntaxTrees.FirstOrDefault()?.Options as CSharpParseOptions,
             driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
-        driver = configure?.Invoke(driver) ?? driver;
+        driver = options.Configure?.Invoke(driver) ?? driver;
 
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _, cancellationToken);
-        var first = Result(driver, "first");
-        Compiles(output, cancellationToken);
+        var first = Result(driver, "first", options, cancellationToken);
+        HasNoErrors("The code does not compile together with the generated code:", output.GetDiagnostics(cancellationToken), cancellationToken);
         foreach (var step in steps)
         {
             HoldsValuesOnly(step, Outputs(first, step));
         }
 
         driver = driver.RunGenerators(edited, cancellationToken);
-        var second = Result(driver, "second");
+        var second = Result(driver, "second", options, cancellationToken);
         foreach (var step in steps)
         {
             IsCached(step, Outputs(second, step));
@@ -71,23 +70,31 @@ public static class GeneratorCheck
             return all.ReplaceSyntaxTree(tree, tree.WithChangedText(text.WithChanges(new TextChange(new TextSpan(text.Length, 0), "\n// edited"))));
         });
 
-    private static GeneratorRunResult Result(GeneratorDriver driver, string run)
+    private static GeneratorRunResult Result(GeneratorDriver driver, string run, GeneratorCheckOptions options, CancellationToken cancellationToken)
     {
         var result = driver.GetRunResult().Results.Single();
-        return result.Exception is { } exception
-            ? throw new RoslynTestingException($"The generator threw in the {run} run. {exception.GetType()}: {exception.Message}", exception)
-            : result;
+        if (result.Exception is { } exception)
+        {
+            throw new RoslynTestingException($"The generator threw in the {run} run. {exception.GetType()}: {exception.Message}", exception);
+        }
+
+        if (!options.AllowErrorDiagnostics)
+        {
+            HasNoErrors($"The generator reported an error in the {run} run:", result.Diagnostics, cancellationToken);
+        }
+
+        return result;
     }
 
-    private static void Compiles(Compilation output, CancellationToken cancellationToken)
+    private static void HasNoErrors(string title, IEnumerable<Diagnostic> diagnostics, CancellationToken cancellationToken)
     {
-        var errors = output.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
+        var errors = diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
         if (errors.Count == 0)
         {
             return;
         }
 
-        var message = new StringBuilder("The code does not compile together with the generated code:").AppendLine();
+        var message = new StringBuilder(title).AppendLine();
         foreach (var error in errors.Take(5))
         {
             var line = error.Location.SourceTree?.GetText(cancellationToken).Lines[error.Location.GetLineSpan().StartLinePosition.Line];

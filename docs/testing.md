@@ -8,6 +8,7 @@
 
 - the rule and the fix don't throw (what a build shows as `AD0001`) and don't hang;
 - the findings are the same with LF and with CRLF;
+- the fix is for a diagnostic of the rule, and a fix that is offered changes something. A change only in another file, in the file name or in the project options counts (`WellKnownFixAllProviders.BatchFixer` drops such a change, so it needs an own fix-all provider or none), and the finding may stay;
 - the fix, run a second time, changes nothing more. Every fix the light bulb offers runs, each one for all findings of the file: with its fix-all provider, or finding by finding when it has none.
 
 You choose the rest in `RuleHuntOptions`:
@@ -18,7 +19,7 @@ You choose the rest in `RuleHuntOptions`:
 | `Seed` | another number gives the same file other random places |
 | `Change` | changes the source before the run |
 | `References` | what the source is compiled against; without it, the assemblies of the running test |
-| `SameTokens` | the fix changes no token and no directive: for rules about comments and layout |
+| `SameTokens` | the fix changes no token and no directive, and moves no code across a directive: for rules about comments and layout. Line ends inside a string count as a change |
 | `NoNewErrors` | the fix brings no compiler error. Errors that were there before are fine, so a file runs without its project |
 | `NothingLeft` | after the fix the rule reports nothing |
 | `Check` | an own check of the code before and after the fix; throw to fail |
@@ -28,7 +29,7 @@ You choose the rest in `RuleHuntOptions`:
 
 ## Put something in the way
 
-`RuleHunt.Salt` puts pieces of text between tokens, at up to 20 random places per file. A piece that would change the tokens or the directives of the code is left out, so `#if` or `#pragma` as a piece does nothing; put those in with an own `Change`. Comments in unusual places break many fixes:
+`RuleHunt.Salt` puts pieces of text between tokens, at up to 20 random places per file. A piece that would change the tokens or the directives of the code is left out, so `#if` or `#pragma` as a piece does nothing; put those in with an own `Change`. An empty list of pieces throws an `ArgumentException`. Comments in unusual places break many fixes:
 
 ```csharp
 public class CommentsEverywhere
@@ -51,18 +52,19 @@ The message has the smallest code that still fails in the same way, once as code
 
 ## Broken code
 
-`RuleHunt.RunBrokenAsync` damages the source in three ways, cut in the middle, three tokens dropped, three tokens doubled, and runs the rule and its fix over each. They must not throw or hang; the other checks are for whole code. `Change`, `References`, `File`, `Seed` and `Timeout` work as above.
+`RuleHunt.RunBrokenAsync` damages the source in three ways, cut in the middle, three tokens dropped, three tokens doubled, and runs the rule and its fix over each. A file without tokens, such as one with only comments, is only cut. They must not throw or hang; the other checks are for whole code. `Change`, `References`, `File`, `Seed` and `Timeout` work as above.
 
 ## Generators
 
-`GeneratorCheck.Run(generator, compilation, steps)` runs the generator, edits the code, and runs it again. It checks:
+`GeneratorCheck.Run(generator, compilation, steps, options)` runs the generator, edits the code, and runs it again. It checks:
 
 - each step in `steps` ran. A wrong name, or code that gives the step nothing to do, fails: nothing would have been checked;
 - each output of these steps comes from the cache in the second run;
 - no output of these steps holds a `Compilation`, `ISymbol`, `SyntaxNode`, `SyntaxTree`, `SemanticModel` or `IOperation`, however deep. A `Location` holds a syntax tree;
+- the generator reports no error diagnostic;
 - the code compiles together with the generated code.
 
-The edit is a comment at the end of every file. It makes every syntax tree new and moves nothing, so a step that keeps a node is caught and one that keeps values is not. Give an own edit when your generator reads the text of a whole file, or for a stronger check:
+The edit is a comment at the end of every file. It makes every syntax tree new and moves nothing, so a step that keeps a node is caught and one that keeps values is not. Give an own `Edit` when your generator reads the text of a whole file, or for a stronger check:
 
 ```csharp
 public class StrongerEdit
@@ -80,9 +82,20 @@ public class StrongerEdit
             new MyGenerator(),
             code,
             steps: ["Names"],
-            edit: all => all.ReplaceSyntaxTree(all.SyntaxTrees.Single(), CSharpSyntaxTree.ParseText("class Cart { int Count; }")));
+            new GeneratorCheckOptions
+            {
+                Edit = all => all.ReplaceSyntaxTree(all.SyntaxTrees.Single(), CSharpSyntaxTree.ParseText("class Cart { int Count; }")),
+            });
     }
 }
 ```
 
-`configure` gets the driver before the first run: add additional files with `AddAdditionalTexts` and options with `WithUpdatedAnalyzerConfigOptions`. The return value is the result of the second run, for a look at the generated sources.
+`GeneratorCheckOptions` has:
+
+| Option | What it does |
+| --- | --- |
+| `Edit` | an own edit that must not matter to the steps |
+| `Configure` | gets the driver before the first run: add additional files with `AddAdditionalTexts` and options with `WithUpdatedAnalyzerConfigOptions` |
+| `AllowErrorDiagnostics` | the generator may report an error, for a test of that error; the code must still compile |
+
+The return value is the result of the second run, for a look at the generated sources.

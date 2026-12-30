@@ -35,7 +35,7 @@ public class MyRuleHunt
 }
 ```
 
-Always checked: the rule and the fix don't throw or hang, a second fix changes nothing more, and LF and CRLF give the same findings. A failure shows the file, the seed and the smallest code that fails:
+Always checked: the rule and the fix don't throw or hang, an offered fix changes something, a second fix changes nothing more, and LF and CRLF give the same findings. A failure shows the file, the seed and the smallest code that fails:
 
 ```text
 The fix changed the code itself: 'return' is now 'return1'.
@@ -82,7 +82,7 @@ public class MyGeneratorTests
 }
 ```
 
-It also fails when a step keeps a symbol, a syntax node or a compilation, when the generated code doesn't compile, and when a named step never ran.
+It also fails when a step keeps a symbol, a syntax node or a compilation, when the generator reports an error, when the generated code doesn't compile, and when a named step never ran.
 
 All options: [docs/testing.md](https://github.com/DragoAnt/Roslyn/blob/main/docs/testing.md).
 

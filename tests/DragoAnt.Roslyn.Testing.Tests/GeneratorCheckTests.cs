@@ -32,7 +32,7 @@ public sealed class GeneratorCheckTests
         Fails(generator, Shop, ["Typo"]).Message.Should().StartWith("The step 'Typo' gave no output, so nothing was checked.").And.Contain("Steps that ran: ").And.Contain(Step);
         Fails(generator, Shop.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText("enum E { }")), [Step]).Message.Should().Contain("gave no output");
         FluentActions.Invoking(() => GeneratorCheck.Run(generator, Shop, [])).Should().Throw<ArgumentException>();
-        FluentActions.Invoking(() => GeneratorCheck.Run(generator, Shop, [Step], edit: same => same)).Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => GeneratorCheck.Run(generator, Shop, [Step], new GeneratorCheckOptions { Edit = same => same })).Should().Throw<ArgumentException>();
     }
 
     [Fact]
@@ -46,7 +46,10 @@ public sealed class GeneratorCheckTests
         var generator = new Classes<string>((node, _) => node.ToString());
         GeneratorCheck.Run(generator, Shop, [Step]);
 
-        FluentActions.Invoking(() => GeneratorCheck.Run(generator, Shop, [Step], edit: all => all.ReplaceSyntaxTree(all.SyntaxTrees.Last(), all.SyntaxTrees.Last().WithChangedText(SourceText.From("class Item { int F; }")))))
+        FluentActions.Invoking(() => GeneratorCheck.Run(generator, Shop, [Step], new GeneratorCheckOptions
+            {
+                Edit = all => all.ReplaceSyntaxTree(all.SyntaxTrees.Last(), all.SyntaxTrees.Last().WithChangedText(SourceText.From("class Item { int F; }"))),
+            }))
             .Should().Throw<RoslynTestingException>().WithMessage("*1 of 2 outputs*");
     }
 
@@ -90,9 +93,22 @@ public sealed class GeneratorCheckTests
         Fails(new Classes<string>((_, _) => throw new InvalidOperationException("boom")), Shop, [Step]).InnerException.Should().BeOfType<InvalidOperationException>();
 
     [Fact]
+    public void A_generator_that_reports_an_error_fails() =>
+        Fails(new Reports(DiagnosticSeverity.Error), Shop, [Step]).Message.Should().StartWith("The generator reported an error in the first run:").And.Contain("G1: No good name");
+
+    [Fact]
+    public void An_error_diagnostic_can_be_allowed() =>
+        GeneratorCheck.Run(new Reports(DiagnosticSeverity.Error), Shop, [Step], new GeneratorCheckOptions { AllowErrorDiagnostics = true })
+            .Diagnostics.Should().ContainSingle().Which.Id.Should().Be("G1");
+
+    [Fact]
+    public void A_generator_may_report_a_warning() =>
+        GeneratorCheck.Run(new Reports(DiagnosticSeverity.Warning), Shop, [Step]).Diagnostics.Should().ContainSingle();
+
+    [Fact]
     public void Additional_files_reach_the_generator()
     {
-        var result = GeneratorCheck.Run(new FileNames(), Shop, [Step], configure: driver => driver.AddAdditionalTexts([new TextFile("menu.txt")]));
+        var result = GeneratorCheck.Run(new FileNames(), Shop, [Step], new GeneratorCheckOptions { Configure = driver => driver.AddAdditionalTexts([new TextFile("menu.txt")]) });
 
         result.GeneratedTrees.Single().ToString().Should().Contain("menu.txt");
     }
@@ -126,6 +142,16 @@ public sealed class GeneratorCheckTests
                 }
             });
         }
+    }
+
+    private sealed class Reports(DiagnosticSeverity severity) : IIncrementalGenerator
+    {
+        private readonly DiagnosticDescriptor _descriptor = new("G1", "Title", "No good name", "Tests", severity, isEnabledByDefault: true);
+
+        public void Initialize(IncrementalGeneratorInitializationContext context) =>
+            context.RegisterSourceOutput(
+                context.CompilationProvider.Select((all, _) => all.AssemblyName).WithTrackingName(Step),
+                (output, _) => output.ReportDiagnostic(Diagnostic.Create(_descriptor, Location.None)));
     }
 
     private sealed class FileNames : IIncrementalGenerator

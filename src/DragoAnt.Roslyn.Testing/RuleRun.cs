@@ -108,6 +108,11 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
         foreach (var key in keys)
         {
             var (repaired, after) = await FixAsync(document, found, key).ConfigureAwait(false);
+            if (string.Equals(before, after, StringComparison.Ordinal) && Around(document) == Around(repaired))
+            {
+                throw new Failure("fix nothing", "The fix is offered and changes nothing when it runs for all findings of the file.");
+            }
+
             var left = await FindAsync(repaired).ConfigureAwait(false);
             await CheckAfterAsync(document, before, repaired, after, left).ConfigureAwait(false);
 
@@ -120,6 +125,15 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
                 }
             }
         }
+    }
+
+    /// <summary>What a fix can change without a change in the text: another file, the file name, the options of the project.</summary>
+    private static (string Name, int Projects, int Files, int References, CompilationOptions? Compilation, ParseOptions? Parse) Around(Document document)
+    {
+        var project = document.Project;
+        return (document.Name, project.Solution.ProjectIds.Count,
+            project.DocumentIds.Count + project.AdditionalDocumentIds.Count + project.AnalyzerConfigDocuments.Count(),
+            project.MetadataReferences.Count, project.CompilationOptions, project.ParseOptions);
     }
 
     private async Task CheckAfterAsync(Document document, string before, Document repaired, string after, ImmutableArray<Diagnostic> left)
@@ -162,7 +176,10 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
         var same = before.Zip(after).TakeWhile(pair => string.Equals(pair.First, pair.Second, StringComparison.Ordinal)).Count();
         return same == before.Count && same == after.Count ? null : $"{At(before)} is now {At(after)}";
 
-        string At(List<string> tokens) => same < tokens.Count ? $"'{tokens[same]}'" : "the end";
+        // WHY: the last token is always the end of the file, and it has no text.
+        string At(List<string> tokens) => same < tokens.Count - 1
+            ? $"'{tokens[same].Replace("\r", "\\r", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal)}'"
+            : "the end";
     }
 
     private async Task<IEnumerable<Diagnostic>> ErrorsAsync(Document document) =>
@@ -231,13 +248,14 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
                     ? await ApplyAsync(current, action, token).ConfigureAwait(false)
                     : current).ConfigureAwait(false);
             var text = await repaired.GetTextAsync(cancellationToken).ConfigureAwait(false);
-            if (text.ContentEquals(await document.GetTextAsync(cancellationToken).ConfigureAwait(false)))
+            var same = text.ContentEquals(await document.GetTextAsync(cancellationToken).ConfigureAwait(false));
+            document = repaired.WithText(SourceText.From(text.ToString()));
+            if (same)
             {
                 next++;
                 continue;
             }
 
-            document = repaired.WithText(SourceText.From(text.ToString()));
             found = await FindAsync(document).ConfigureAwait(false);
         }
 

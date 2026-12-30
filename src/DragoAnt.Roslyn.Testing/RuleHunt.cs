@@ -23,10 +23,11 @@ public static class RuleHunt
 
     /// <summary>
     /// Runs the rule and its fix over one source, once with LF and once with CRLF. The rule and the fix must not throw or hang,
-    /// both line ends must give the same findings, and a second fix must change nothing more. The options add checks.
+    /// both line ends must give the same findings, the fix must change something, and a second fix must change nothing more. The options add checks.
     /// </summary>
     /// <returns>How many findings the rule had before the fix. Zero over a whole folder means that nothing was tested.</returns>
     /// <exception cref="RoslynTestingException">Something does not hold.</exception>
+    /// <exception cref="ArgumentException">The fix is for no diagnostic of the rule, or an option looks at the code after the fix and there is no fix.</exception>
     public static async Task<int> RunAsync(
         DiagnosticAnalyzer analyzer, CodeFixProvider? fix, string source, RuleHuntOptions? options = null, CancellationToken cancellationToken = default)
     {
@@ -36,6 +37,7 @@ public static class RuleHunt
             throw new ArgumentException("SameTokens, NoNewErrors, NothingLeft and Check look at the code after the fix, and there is no fix.", nameof(options));
         }
 
+        FixIsForRule(analyzer, fix);
         var run = new RuleRun(analyzer, fix, options, cancellationToken);
         var random = Start(options);
         var changed = options.Change?.Invoke(source, random) ?? source;
@@ -54,10 +56,12 @@ public static class RuleHunt
     /// all the time. They must not throw or hang; the checks in the options are for code that is whole, and are not used here.
     /// </summary>
     /// <exception cref="RoslynTestingException">The rule or the fix threw or did not end.</exception>
+    /// <exception cref="ArgumentException">The fix is for no diagnostic of the rule.</exception>
     public static async Task RunBrokenAsync(
         DiagnosticAnalyzer analyzer, CodeFixProvider? fix, string source, RuleHuntOptions? options = null, CancellationToken cancellationToken = default)
     {
         options ??= new RuleHuntOptions();
+        FixIsForRule(analyzer, fix);
         var run = new RuleRun(analyzer, fix, options, cancellationToken);
         var random = Start(options);
         var changed = options.Change?.Invoke(source, random) ?? source;
@@ -75,8 +79,14 @@ public static class RuleHunt
     }
 
     /// <summary>Puts the pieces, comments or spaces, between tokens of the source: up to 20 random places. A place where a piece would change the tokens stays as it is.</summary>
+    /// <exception cref="ArgumentException">There is no piece.</exception>
     public static string Salt(string source, Random random, IReadOnlyList<string> pieces)
     {
+        if (pieces.Count == 0)
+        {
+            throw new ArgumentException("Give at least one piece, or the source stays as it is.", nameof(pieces));
+        }
+
         var root = Code.Parse(source).GetRoot();
         var tokens = Code.Tokens(root);
         List<(int At, string Piece)> places = [.. root.DescendantTokens()
@@ -93,6 +103,16 @@ public static class RuleHunt
         bool KeepsTokens(string text) => Code.Tokens(Code.Parse(text).GetRoot()).SequenceEqual(tokens, StringComparer.Ordinal);
     }
 
+    private static void FixIsForRule(DiagnosticAnalyzer analyzer, CodeFixProvider? fix)
+    {
+        var ids = analyzer.SupportedDiagnostics.Select(rule => rule.Id).Distinct(StringComparer.Ordinal).ToList();
+        if (fix is not null && !fix.FixableDiagnosticIds.Intersect(ids, StringComparer.Ordinal).Any())
+        {
+            throw new ArgumentException(
+                $"The fix is for {string.Join(", ", fix.FixableDiagnosticIds)} and the rule reports {string.Join(", ", ids)}, so the fix would never run.", nameof(fix));
+        }
+    }
+
     private static bool InText(SyntaxToken token) =>
         token.Kind() is SyntaxKind.InterpolatedStringTextToken or SyntaxKind.InterpolatedStringEndToken or SyntaxKind.InterpolatedRawStringEndToken;
 
@@ -102,13 +122,14 @@ public static class RuleHunt
 
     private static IEnumerable<(string Damage, string Source)> Damage(string source, Random random)
     {
+        yield return ("cut in the middle", source.Length < 2 ? source : source[..random.Next(1, source.Length)]);
+
         var tokens = Code.Parse(source).GetRoot().DescendantTokens().Where(token => token.Span.Length > 0).ToList();
         if (tokens.Count == 0)
         {
             yield break;
         }
 
-        yield return ("cut in the middle", source[..random.Next(1, source.Length)]);
         yield return ("tokens dropped", Some().Aggregate(source, (text, token) => text.Remove(token.SpanStart, token.Span.Length)));
         yield return ("tokens doubled", Some().Aggregate(source, (text, token) => text.Insert(token.SpanStart, token.Text)));
 

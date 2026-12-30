@@ -12,13 +12,13 @@ internal static class Code
     public static string WithLineEnd(string source, string lineEnd) =>
         source.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", lineEnd, StringComparison.Ordinal);
 
-    /// <summary>The tokens and directives, in order: what the compiler sees of a file.</summary>
+    /// <summary>The tokens and directives in source order: what the compiler sees of a file. The line ends in a string are a part of its value.</summary>
     public static List<string> Tokens(SyntaxNode root)
     {
-        List<string> tokens = [.. root.DescendantTokens().Select(token => token.Text.ReplaceLineEndings("\n"))];
-        tokens.AddRange(root.DescendantTrivia()
+        return [.. root.DescendantTokens().SelectMany(token => Seen(token.LeadingTrivia).Append(token.Text).Concat(Seen(token.TrailingTrivia)))];
+
+        static IEnumerable<string> Seen(SyntaxTriviaList all) => all
             .Where(trivia => trivia.IsDirective || trivia.IsKind(SyntaxKind.DisabledTextTrivia) || trivia.IsKind(SyntaxKind.SkippedTokensTrivia))
-            .Select(trivia => trivia.ToFullString().ReplaceLineEndings("\n").Trim()));
-        return tokens;
+            .Select(trivia => trivia.ToFullString().ReplaceLineEndings("\n").Trim());
     }
 }
