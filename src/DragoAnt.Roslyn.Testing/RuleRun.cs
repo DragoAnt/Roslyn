@@ -167,11 +167,12 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
 
         if (options.NoNewErrors && !string.Equals(before, after, StringComparison.Ordinal))
         {
-            var known = (await ErrorsAsync(document).ConfigureAwait(false)).ToLookup(IdAndText);
-            var more = (await ErrorsAsync(repaired).ConfigureAwait(false)).GroupBy(IdAndText).FirstOrDefault(errors => errors.Count() > known[errors.Key].Count());
+            // WHY: the text of an error has names in it, and a fix may rename.
+            var known = (await ErrorsAsync(document).ConfigureAwait(false)).ToLookup(error => error.Id);
+            var more = (await ErrorsAsync(repaired).ConfigureAwait(false)).GroupBy(error => error.Id).FirstOrDefault(errors => errors.Count() > known[errors.Key].Count());
             if (more is not null)
             {
-                throw new Failure("errors " + more.Key.Id, $"The fix brought a compiler error: {Show(more.Last())}.", after);
+                throw new Failure("errors " + more.Key, $"The fix brought a compiler error: {Show(more.Last())}.", after);
             }
         }
 
@@ -184,8 +185,6 @@ internal sealed class RuleRun(DiagnosticAnalyzer analyzer, CodeFixProvider? fix,
             throw new Failure("check " + exception.GetType(), $"The own check failed: {exception.Message}", after, exception);
         }
     }
-
-    private static (string Id, string Text) IdAndText(Diagnostic error) => (error.Id, Message(error));
 
     private async Task<List<string>> TokensAsync(Document document) =>
         Code.Tokens((await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false))!);

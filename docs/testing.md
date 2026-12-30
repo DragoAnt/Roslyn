@@ -21,7 +21,7 @@ You choose the rest in `RuleHuntOptions`:
 | `Change` | changes the source before the run |
 | `References` | what the source is compiled against; without it, the assemblies of the running test |
 | `SameTokens` | the fix changes no token and no directive, and moves no code across a directive: for rules about comments and layout. Line ends inside a string count as a change |
-| `NoNewErrors` | the fix brings no compiler error, compared by id and text. Errors that were there before are fine, so a file runs without its project |
+| `NoNewErrors` | the fix brings no compiler error. Errors that were there before are fine, so a file runs without its project. Counted by id, because a fix may rename what an error names: one that goes hides a new one with the same id |
 | `NothingLeft` | after the fix the rule reports nothing. A finding for which only another fix is offered may stay until that one runs |
 | `AllowFindingsWithoutFix` | the fix may be offered for no finding at all: for a fix that is offered only sometimes |
 | `Check` | an own check of the code before and after the fix; throw to fail |

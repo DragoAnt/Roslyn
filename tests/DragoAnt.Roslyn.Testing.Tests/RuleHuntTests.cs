@@ -145,9 +145,8 @@ public sealed class RuleHuntTests
     }
 
     [Fact]
-    public async Task An_error_with_another_text_is_new_even_when_one_with_its_id_goes() =>
-        (await Fails(() => RuleHunt.RunAsync(Rule.Word("bad"), ToGood, "class C { int A() { return bad; } }", new RuleHuntOptions { NoNewErrors = true })))
-            .Message.Should().StartWith("The fix brought a compiler error: CS0103 at ").And.Contain("'good'");
+    public async Task An_old_error_that_names_what_the_fix_renamed_is_not_new() =>
+        (await RuleHunt.RunAsync(Rule.Word("bad"), ToGood, "class C { public override void bad() { } }", new RuleHuntOptions { NoNewErrors = true })).Should().Be(1);
 
     [Fact]
     public async Task Each_fix_answers_only_for_the_findings_that_offered_it()

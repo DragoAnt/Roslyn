@@ -53,6 +53,8 @@ public sealed class SwallowedErrorTests
     [InlineData("void Stop() { try { Load(); } finally { try { Load(); } catch { } } }")]
     [InlineData("void Stop(Stream one) { try { one.DisposeAsync().AsTask().Wait(); one.DisposeAsync().GetAwaiter().GetResult(); _ = one.DisposeAsync(); } catch { } }")]
     [InlineData("void Stop(Stream one) { try { ((IDisposable)one).Dispose(); (one)?.Close(); } catch { } }")]
+    [InlineData("void Stop(Stream one) { try { one?.Dispose(); one = null; } catch { } }")]
+    [InlineData("async Task Stop(Stream one) { try { await Task.WhenAll(one.DisposeAsync().AsTask(), one.DisposeAsync().AsTask()); } catch { } }")]
     public Task Try_methods_and_clean_up_are_fine(string member) => Verify(InCart(member));
 
     [Theory]
@@ -71,6 +73,8 @@ public sealed class SwallowedErrorTests
     [InlineData("double Price() { try { Load(); return 1; } {|DA0003:catch|} { return 0.0; } }")]
     [InlineData("int Price() { try { Load(); return 1; } {|DA0003:catch|} { return 0x0; } }")]
     [InlineData("string Name() { try { return Load(); } {|DA0003:catch|} { return (null!); } }")]
+    [InlineData("void Forget(Stream one) { try { one = null; } {|DA0003:catch|} { } }")]
+    [InlineData("async Task Save() { try { await Task.WhenAll(SaveAsync(() => reader.Close())); } {|DA0003:catch|} { } }")]
     [InlineData("async Task Save() { try { await SaveAsync(() => reader.Close()); } {|DA0003:catch|} { } }")]
     [InlineData("async Task Save() { try { await SaveAsync(() => { reader.Close(); }); } {|DA0003:catch|} { } }")]
     public Task Other_members_are_reported(string member) => Verify(InCart(member));

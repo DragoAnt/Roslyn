@@ -97,9 +97,13 @@ public sealed class SwallowedErrorAnalyzer : DiagnosticAnalyzer
     private static bool IsCleanUp(TryStatementSyntax tried, SemanticModel model) =>
         tried.Ancestors().TakeWhile(IsInsideMember).Any(node => node.IsKind(SyntaxKind.CatchClause) || node.IsKind(SyntaxKind.FinallyClause))
         || CleanUp.Contains(MemberName(tried))
-        || (tried.Block.DescendantNodes().OfType<ExpressionStatementSyntax>().ToList() is { Count: > 0 } calls
+        || (tried.Block.DescendantNodes().OfType<ExpressionStatementSyntax>().Where(call => !IsForgotten(call)).ToList() is { Count: > 0 } calls
             && calls.All(call => IsCleanUpCall(call.Expression, model))
             && !tried.Block.DescendantNodes().Any(node => node is ReturnStatementSyntax { Expression: not null } or LocalDeclarationStatementSyntax));
+
+    // WHY: connection = null after connection.Dispose() is a part of the clean-up.
+    private static bool IsForgotten(ExpressionStatementSyntax statement) =>
+        statement.Expression is AssignmentExpressionSyntax { Right: var value } assigned && assigned.IsKind(SyntaxKind.SimpleAssignmentExpression) && value.IsKind(SyntaxKind.NullLiteralExpression);
 
     private static bool IsCleanUpCall(ExpressionSyntax expression, SemanticModel model) => expression switch
     {
@@ -109,6 +113,8 @@ public sealed class SwallowedErrorAnalyzer : DiagnosticAnalyzer
         ConditionalAccessExpressionSyntax conditional => IsCleanUpCall(conditional.WhenNotNull, model),
         InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax waited } } call when Waits.Contains(CalledName(call)) =>
             IsCleanUpCall(waited, model),
+        InvocationExpressionSyntax { ArgumentList.Arguments: { Count: > 0 } all } call when CalledName(call) == "WhenAll" =>
+            all.All(one => IsCleanUpCall(one.Expression, model)),
         InvocationExpressionSyntax call =>
             CleanUp.Contains(CalledName(call))
             || (CleanUpInSystem.Contains(CalledName(call)) && IsInSystem(model.GetSymbolInfo(call).Symbol?.ContainingNamespace)),
