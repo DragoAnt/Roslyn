@@ -70,16 +70,18 @@ public sealed class SuppressionSaysWhyAnalyzer : DiagnosticAnalyzer
 
         // WHY: "Suppress in source" of the editor writes the title of the rule behind both lines.
         var titles = new HashSet<string>(pragmas.Select(Pragma).Where(pragma => !IsDisable(pragma)).Select(Behind), StringComparer.Ordinal);
-        foreach (var trivia in pragmas)
+        var withReason = new HashSet<SyntaxTrivia>();
+        foreach (var token in pragmas.Select(trivia => trivia.Token).Distinct())
         {
-            var pragma = Pragma(trivia);
-            if (IsDisable(pragma) && IsRisky(pragma, more) && !HasReason(trivia, titles))
-            {
-                var ids = pragma.ErrorCodes.Count == 0 ? "every warning" : pragma.ErrorCodes.ToString();
-                var end = pragma.ErrorCodes.Count == 0 ? pragma.DisableOrRestoreKeyword.Span.End : pragma.ErrorCodes.Span.End;
-                context.ReportDiagnostic(DiagnosticHelpers.Create(
-                    Rule, Location.Create(context.Tree, TextSpan.FromBounds(pragma.SpanStart, end)), ids, "in a comment behind it"));
-            }
+            IsReasonDirectlyAbove(token.LeadingTrivia, titles, withReason);
+        }
+
+        foreach (var pragma in pragmas.Where(trivia => !withReason.Contains(trivia)).Select(Pragma).Where(pragma => IsDisable(pragma) && IsRisky(pragma, more)))
+        {
+            var ids = pragma.ErrorCodes.Count == 0 ? "every warning" : pragma.ErrorCodes.ToString();
+            var end = pragma.ErrorCodes.Count == 0 ? pragma.DisableOrRestoreKeyword.Span.End : pragma.ErrorCodes.Span.End;
+            context.ReportDiagnostic(DiagnosticHelpers.Create(
+                Rule, Location.Create(context.Tree, TextSpan.FromBounds(pragma.SpanStart, end)), ids, "in a comment behind it"));
         }
     }
 
@@ -107,34 +109,41 @@ public sealed class SuppressionSaysWhyAnalyzer : DiagnosticAnalyzer
     private static string Behind(PragmaWarningDirectiveTriviaSyntax pragma) =>
         string.Concat(pragma.DescendantTrivia().Where(Reasons.IsComment).Select(comment => comment.ToString())).Trim();
 
-    private static bool HasReason(SyntaxTrivia trivia, HashSet<string> titles) =>
-        Behind(Pragma(trivia)) is var behind && Reasons.IsReason(behind) && !titles.Contains(behind)
-        || HasReasonAbove(trivia, titles);
-
-    // WHY: one reason above a group of pragmas is about all of them.
-    private static bool HasReasonAbove(SyntaxTrivia trivia, HashSet<string> titles)
+    // WHY: one reason above a group of pragmas is about all of them, but one behind a pragma is about that pragma alone.
+    private static bool IsReasonDirectlyAbove(SyntaxTriviaList lines, HashSet<string> titles, HashSet<SyntaxTrivia> withReason)
     {
-        var lineBreaks = 0;
-        foreach (var above in trivia.Token.LeadingTrivia.TakeWhile(other => other != trivia).Reverse())
+        var hasReason = false;
+        var isEmptyLine = true;
+        foreach (var trivia in lines)
         {
-            if (above.IsKind(SyntaxKind.PragmaWarningDirectiveTrivia))
+            if (trivia.IsKind(SyntaxKind.EndOfLineTrivia))
             {
-                return lineBreaks == 0 && IsDisable(Pragma(above)) && HasReason(above, titles);
+                hasReason &= !isEmptyLine;
+                isEmptyLine = true;
             }
-
-            if (Reasons.IsComment(above) && Reasons.IsReason(above.ToString()))
+            else if (Reasons.IsComment(trivia))
             {
-                return true;
+                hasReason |= Reasons.IsReason(trivia.ToString());
+                isEmptyLine = false;
             }
-
-            lineBreaks = above.IsKind(SyntaxKind.EndOfLineTrivia) ? lineBreaks + 1 : Reasons.IsComment(above) ? 0 : lineBreaks;
-            if (lineBreaks > 1 || !(Reasons.IsComment(above) || above.IsKind(SyntaxKind.WhitespaceTrivia) || above.IsKind(SyntaxKind.EndOfLineTrivia)))
+            else if (trivia.IsKind(SyntaxKind.PragmaWarningDirectiveTrivia))
             {
-                return false;
+                var pragma = Pragma(trivia);
+                hasReason &= IsDisable(pragma);
+                isEmptyLine = true;
+                if (hasReason || (Behind(pragma) is var behind && Reasons.IsReason(behind) && !titles.Contains(behind)))
+                {
+                    withReason.Add(trivia);
+                }
+            }
+            else if (!trivia.IsKind(SyntaxKind.WhitespaceTrivia))
+            {
+                hasReason = false;
+                isEmptyLine = true;
             }
         }
 
-        return false;
+        return hasReason;
     }
 
     private static void CheckAttribute(SyntaxNodeAnalysisContext context, ImmutableArray<INamedTypeSymbol> attributes)
@@ -153,7 +162,7 @@ public sealed class SuppressionSaysWhyAnalyzer : DiagnosticAnalyzer
         var justification = arguments.FirstOrDefault(argument => argument.NameEquals?.Name.Identifier.ValueText == "Justification")?.Expression;
         var reason = justification is null ? default : context.SemanticModel.GetConstantValue(justification, context.CancellationToken);
         var isMissing = justification is null
-            ? IsRisky(id, More(context.Options.AnalyzerConfigOptionsProvider.GetOptions(attribute.SyntaxTree))) && !HasCommentAbove(attribute)
+            ? IsRisky(id, More(context.Options.AnalyzerConfigOptionsProvider.GetOptions(attribute.SyntaxTree))) && !HasComment((AttributeListSyntax)attribute.Parent!)
             : reason.HasValue && !IsJustified(reason.Value as string);
         if (isMissing)
         {
@@ -162,8 +171,17 @@ public sealed class SuppressionSaysWhyAnalyzer : DiagnosticAnalyzer
     }
 
     // WHY: with several attributes one comment above them is often about all.
-    private static bool HasCommentAbove(AttributeSyntax attribute) =>
-        attribute.Parent?.Parent?.GetFirstToken().LeadingTrivia.Any(above => Reasons.IsComment(above) && Reasons.IsReason(above.ToString())) == true;
+    private static bool HasComment(AttributeListSyntax attributes) =>
+        attributes.GetTrailingTrivia().Any(IsReason)
+        || attributes.Parent?.ChildNodes().OfType<AttributeListSyntax>().TakeWhile(above => above.SpanStart <= attributes.SpanStart).Any(HasCommentAbove) == true;
+
+    // WHY: above the attributes of an assembly stands the header of the file as well, with an empty line between them.
+    private static bool HasCommentAbove(AttributeListSyntax attributes) =>
+        attributes.Parent is CompilationUnitSyntax
+            ? IsReasonDirectlyAbove(attributes.GetLeadingTrivia(), [], [])
+            : attributes.GetLeadingTrivia().Any(IsReason);
+
+    private static bool IsReason(SyntaxTrivia trivia) => Reasons.IsComment(trivia) && Reasons.IsReason(trivia.ToString());
 
     // WHY: the editor writes <Pending>, and it means that somebody still has to write the reason.
     private static bool IsJustified(string? reason) => reason is not null && reason.Trim() != "<Pending>" && Reasons.IsReason(reason);

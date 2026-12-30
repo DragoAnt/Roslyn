@@ -12,6 +12,10 @@ public sealed class IgnoredResultTests
     [InlineData("other?{|DA0004:.Cancel(5)|};")]
     [InlineData("await {|DA0004:CancelAsync(5)|};")]
     [InlineData("await {|DA0004:CancelAsync(5)|}.ConfigureAwait(false);")]
+    [InlineData("await {|DA0004:CancelAsync(5)|}.WaitAsync(TimeSpan.FromSeconds(1));")]
+    [InlineData("await {|DA0004:CancelAsync(5)|}.WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);")]
+    [InlineData("await {|DA0004:CancelSoonAsync(5)|}.AsTask();")]
+    [InlineData("await {|DA0004:job.WaitAsync()|};")]
     [InlineData("await {|DA0004:CancelSoonAsync(5)|};")]
     [InlineData("{|DA0004:CancelAsync(5)|};")]
     [InlineData("{|DA0004:Ask<string>()|};")]
@@ -31,10 +35,14 @@ public sealed class IgnoredResultTests
     [InlineData("Cancel(5).OnFailure(Console.WriteLine);")]
     [InlineData("(await CancelAsync(5)).OnFailure(Console.WriteLine);")]
     [InlineData("Cancel(5).Log();")]
+    [InlineData("await CancelAsync(5).LogAsync();")]
+    [InlineData("await CancelAsync(5).ContinueWith(done => done.Result.Log());")]
     [InlineData("var result = Cancel(5); result.Log();")]
     [InlineData("Action run = () => Cancel(5);")]
     [InlineData("Func<OrderResult> run = () => Cancel(5);")]
     [InlineData("names.Add(\"a\");")]
+    [InlineData("await UpsertAsync();")]
+    [InlineData("await ReadAsync();")]
     [InlineData("Count();")]
     [InlineData("Defaults();")]
     [InlineData("Text();")]
@@ -49,6 +57,7 @@ public sealed class IgnoredResultTests
     [InlineData("Contoso.Nothing, Contoso.Count", "{|DA0004:Count()|}; {|DA0004:MoreCount()|}; {|DA0004:Cancel(5)|};")]
     [InlineData("Contoso.Reply`1", "{|DA0004:Reply()|};")]
     [InlineData("Contoso.ICounted", "{|DA0004:MoreCount()|}; Count();")]
+    [InlineData("Azure.Response", "await {|DA0004:UpsertAsync()|}; await {|DA0004:ReadAsync()|};")]
     [InlineData("Count,, ", "Count();")]
     [InlineData("", "Count(); {|DA0004:Cancel(5)|};")]
     public Task The_settings_name_more_types(string types, string statement) =>
@@ -83,8 +92,14 @@ public sealed class IgnoredResultTests
         using System.Net.Http;
         using System.Threading.Tasks;
 
+        namespace Azure
+        {
+            public abstract class Response { public virtual bool IsError { get; } }
+        }
+
         namespace Contoso
         {
+            public class TableResponse : Azure.Response { }
             public class OrderResult { public bool Succeeded { get; } public OrderResult OnFailure(Action<string> run) => this; }
             public class CancelResult : OrderResult { }
             public class Answer<T> { public T? Value { get; } public bool IsError { get; } }
@@ -98,13 +113,15 @@ public sealed class IgnoredResultTests
             public class Text { public string Success => ""; }
             public class Hidden { private bool Success => true; public bool Look() => Success; }
 
-            public static class Extensions { public static OrderResult Log(this OrderResult result) => result; }
+            public static class Extensions { public static OrderResult Log(this OrderResult result) => result; public static async Task<OrderResult> LogAsync(this Task<OrderResult> result) => await result; }
+            public class Job { public Task<OrderResult> WaitAsync() => Task.FromResult(new OrderResult()); }
 
             public class Orders
             {
                 private readonly HttpClient client = new();
                 private readonly HashSet<string> names = [];
                 private readonly Orders? other = null;
+                private readonly Job job = new();
 
                 public OrderResult Cancel(int id) => new();
                 public Task<OrderResult> CancelAsync(int id) => Task.FromResult(Cancel(id));
@@ -113,6 +130,8 @@ public sealed class IgnoredResultTests
                 public CancelResult Inherited() => new();
                 public IOutcome FromInterface() => null!;
                 public Outcome Field() => new();
+                public Task<Azure.Response> UpsertAsync() => Task.FromResult<Azure.Response>(new TableResponse());
+                public Task<TableResponse> ReadAsync() => Task.FromResult(new TableResponse());
                 public Count Count() => new();
                 public MoreCount MoreCount() => new();
                 public Reply<int> Reply() => new();

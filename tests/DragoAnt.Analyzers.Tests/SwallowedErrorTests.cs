@@ -35,6 +35,7 @@ public sealed class SwallowedErrorTests
     [InlineData("catch { } // a broken cart is an empty cart\n")]
     [InlineData("catch { return 5.ToString(); }")]
     [InlineData("catch { return \"null\"; }")]
+    [InlineData("catch { return \"default\"; }")]
     [InlineData("catch // a broken cart is an empty cart\n{ return null; }")]
     public Task An_error_somebody_can_see_is_fine(string caught) => Verify(InLoad(caught));
 
@@ -50,6 +51,8 @@ public sealed class SwallowedErrorTests
     [InlineData("~Cart() { try { Load(); } catch { } }")]
     [InlineData("void Stop() { try { Load(); } catch { try { Load(); } catch { } throw; } }")]
     [InlineData("void Stop() { try { Load(); } finally { try { Load(); } catch { } } }")]
+    [InlineData("void Stop(Stream one) { try { one.DisposeAsync().AsTask().Wait(); one.DisposeAsync().GetAwaiter().GetResult(); _ = one.DisposeAsync(); } catch { } }")]
+    [InlineData("void Stop(Stream one) { try { ((IDisposable)one).Dispose(); (one)?.Close(); } catch { } }")]
     public Task Try_methods_and_clean_up_are_fine(string member) => Verify(InCart(member));
 
     [Theory]
@@ -64,7 +67,18 @@ public sealed class SwallowedErrorTests
     [InlineData("void Stop() { try { Load(); reader.Dispose(); } {|DA0003:catch|} { } }")]
     [InlineData("string? Name { get { try { return Load(); } {|DA0003:catch|} { return null; } } }")]
     [InlineData("Func<string?> Later() => () => { try { return Load(); } {|DA0003:catch|} { return null; } };")]
+    [InlineData("object All() { try { return Load(); } {|DA0003:catch|} { return new object(); } }")]
+    [InlineData("double Price() { try { Load(); return 1; } {|DA0003:catch|} { return 0.0; } }")]
+    [InlineData("int Price() { try { Load(); return 1; } {|DA0003:catch|} { return 0x0; } }")]
+    [InlineData("string Name() { try { return Load(); } {|DA0003:catch|} { return (null!); } }")]
+    [InlineData("async Task Save() { try { await SaveAsync(() => reader.Close()); } {|DA0003:catch|} { } }")]
+    [InlineData("async Task Save() { try { await SaveAsync(() => { reader.Close(); }); } {|DA0003:catch|} { } }")]
     public Task Other_members_are_reported(string member) => Verify(InCart(member));
+
+    [Theory]
+    [InlineData("object All() { try { return Load(); } catch { return new NotFound(); } }")]
+    [InlineData("object All() { try { return Load(); } catch { return new NotFound { }; } }")]
+    public Task A_named_failure_result_is_a_trace(string member) => Verify(InCart(member));
 
     [Fact]
     public Task An_own_type_named_Exception_is_not_every_error() => Verify(
@@ -104,8 +118,10 @@ public sealed class SwallowedErrorTests
             string Load() => reader.ReadToEnd() + failed + failures;
             string Backup() => "";
             void Delete(int id) => failures = id;
+            Task SaveAsync(Action then) { then(); return Task.CompletedTask; }
             {{member}}
 
+            private class NotFound { }
             private static class Text { public static string Empty(string why) => why; }
         }
         """;

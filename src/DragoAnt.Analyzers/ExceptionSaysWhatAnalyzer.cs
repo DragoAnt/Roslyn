@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using DragoAnt.Roslyn.Shared;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -67,7 +68,8 @@ public sealed class ExceptionSaysWhatAnalyzer : DiagnosticAnalyzer
         if (thrown is IObjectCreationOperation { Initializer: null, Constructor: { } constructor } creation
             && HasNoMessage(creation)
             && !IsWholeBody(context.Operation.Syntax)
-            && !SaysItself(constructor.ContainingType, saysNothing, context.CancellationToken))
+            && (saysNothing.Contains(constructor.ContainingType)
+                || (constructor.ContainingType.InstanceConstructors.Any(TakesText) && HasNoText(constructor, context.Compilation.Assembly, saysNothing, context.CancellationToken))))
         {
             context.ReportDiagnostic(DiagnosticHelpers.Create(Rule, creation.Syntax.GetLocation(), constructor.ContainingType.Name));
         }
@@ -82,46 +84,62 @@ public sealed class ExceptionSaysWhatAnalyzer : DiagnosticAnalyzer
     };
 
     private static bool HasNoMessage(IObjectCreationOperation creation) =>
-        creation.Constructor!.Parameters.Length == 0
-        || (creation.Constructor.Parameters.Length == 1
-            && creation.Constructor.Parameters[0].Type.SpecialType == SpecialType.System_String
-            && creation.Arguments.All(argument => argument is { ArgumentKind: ArgumentKind.Explicit, Value.ConstantValue: { HasValue: true, Value: var message } }
-                && string.IsNullOrWhiteSpace(message as string)));
+        creation.Arguments.All(argument => IsNothing(argument.Value) || (argument.ArgumentKind == ArgumentKind.DefaultValue && argument.Parameter is { } omitted && !IsText(omitted)));
 
-    // WHY: a type of this project may override Message, give its own text to base, or have no place for one.
-    private static bool SaysItself(INamedTypeSymbol type, ImmutableHashSet<ISymbol?> saysNothing, CancellationToken cancellationToken)
+    private static bool IsNothing(IOperation value) => value switch
     {
-        if (saysNothing.Contains(type))
-        {
-            return false;
-        }
+        IConversionOperation conversion => IsNothing(conversion.Operand),
+        IFieldReferenceOperation { Field: { Name: "Empty", ContainingType.SpecialType: SpecialType.System_String } } => true,
+        _ => value.ConstantValue is { HasValue: true, Value: var constant } && (constant is null || (constant is string text && string.IsNullOrWhiteSpace(text))),
+    };
 
-        if (!type.InstanceConstructors.Any(TakesText))
+    // WHY: a type of this project may override Message, or make a text itself, so only a constructor that hands nothing but its empty parameters to base has none.
+    private static bool HasNoText(IMethodSymbol constructor, IAssemblySymbol project, ImmutableHashSet<ISymbol?> saysNothing, CancellationToken cancellationToken)
+    {
+        var type = constructor.ContainingType;
+        if (saysNothing.Contains(type))
         {
             return true;
         }
 
-        for (var parent = type; parent is not null && !saysNothing.Contains(parent); parent = parent.BaseType)
+        if (!SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, project)
+            || type.GetMembers("Message").Any(member => member.IsOverride)
+            || ToBase(constructor, cancellationToken) is not { } handed
+            || !handed.All(value => IsNothing(value, constructor))
+            || (handed.Count == 0 && !constructor.Parameters.IsEmpty))
         {
-            if (parent.DeclaringSyntaxReferences.IsEmpty
-                || parent.GetMembers("Message").Any(member => member.IsOverride)
-                || parent.InstanceConstructors.FirstOrDefault(constructor => constructor.Parameters.IsEmpty) is not { } without
-                || GivesTextToBase(without, cancellationToken))
-            {
-                return true;
-            }
+            return false;
         }
 
-        return false;
+        // WHY: which constructor of the parent runs is not known here, so none of those that fit may make a text.
+        var parents = type.BaseType!.InstanceConstructors.Where(parent => parent.Parameters.Length >= handed.Count && parent.Parameters.Skip(handed.Count).All(more => more.IsOptional)).ToList();
+        return parents.Count > 0
+            && parents.All(parent => !parent.Parameters.Skip(handed.Count).Any(HasDefaultText) && HasNoText(parent, project, saysNothing, cancellationToken));
     }
 
-    private static bool TakesText(IMethodSymbol constructor) => constructor.Parameters.Any(parameter => parameter.Type.SpecialType == SpecialType.System_String);
+    private static bool HasDefaultText(IParameterSymbol parameter) => parameter is { HasExplicitDefaultValue: true, ExplicitDefaultValue: string text } && !string.IsNullOrWhiteSpace(text);
 
-    private static bool GivesTextToBase(IMethodSymbol constructor, CancellationToken cancellationToken) =>
-        constructor.DeclaringSyntaxReferences.Select(reference => reference.GetSyntax(cancellationToken)).Any(syntax => syntax switch
+    private static bool IsText(IParameterSymbol parameter) => parameter.Type.SpecialType == SpecialType.System_String;
+
+    /// <summary>What a constructor hands to the one of its parent; <see langword="null"/> when it calls another one of its own type.</summary>
+    private static IReadOnlyList<ExpressionSyntax>? ToBase(IMethodSymbol constructor, CancellationToken cancellationToken) =>
+        constructor.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) switch
         {
-            ConstructorDeclarationSyntax { Initializer.ArgumentList.Arguments.Count: > 0 } => true,
-            TypeDeclarationSyntax { BaseList.Types: var types } => types.OfType<PrimaryConstructorBaseTypeSyntax>().Any(parent => parent.ArgumentList.Arguments.Count > 0),
-            _ => false,
-        });
+            ConstructorDeclarationSyntax { Initializer: { } initializer } => initializer.IsKind(SyntaxKind.BaseConstructorInitializer) ? Values(initializer.ArgumentList) : null,
+            TypeDeclarationSyntax { BaseList.Types: var types } => Values(types.OfType<PrimaryConstructorBaseTypeSyntax>().FirstOrDefault()?.ArgumentList),
+            _ => [],
+        };
+
+    private static IReadOnlyList<ExpressionSyntax> Values(ArgumentListSyntax? arguments) => arguments is null ? [] : arguments.Arguments.Select(argument => argument.Expression).ToList();
+
+    private static bool IsNothing(ExpressionSyntax value, IMethodSymbol constructor) => value switch
+    {
+        IdentifierNameSyntax name => constructor.Parameters.Any(parameter => parameter.Name == name.Identifier.ValueText),
+        PostfixUnaryExpressionSyntax { Operand: var operand } => IsNothing(operand, constructor),
+        LiteralExpressionSyntax literal => literal.IsKind(SyntaxKind.NullLiteralExpression) || literal.IsKind(SyntaxKind.DefaultLiteralExpression) || string.IsNullOrWhiteSpace(literal.Token.ValueText),
+        MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Empty", Expression: PredefinedTypeSyntax } => true,
+        _ => false,
+    };
+
+    private static bool TakesText(IMethodSymbol constructor) => constructor.Parameters.Any(IsText);
 }

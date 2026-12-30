@@ -33,6 +33,8 @@ public sealed class SwallowedErrorAnalyzer : DiagnosticAnalyzer
     // WHY: File.Delete cleans up, but Delete and Cancel of the project itself are often what the user asked for.
     private static readonly ImmutableArray<string> CleanUpInSystem = ImmutableArray.Create("Delete", "Cancel", "CancelAsync");
 
+    private static readonly ImmutableArray<string> Waits = ImmutableArray.Create("ConfigureAwait", "WaitAsync", "AsTask", "Wait", "GetAwaiter", "GetResult");
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 
@@ -52,7 +54,7 @@ public sealed class SwallowedErrorAnalyzer : DiagnosticAnalyzer
     {
         var caught = (CatchClauseSyntax)context.Node;
         if (caught.Filter is null
-            && caught.Block.Statements.All(IsSilent)
+            && caught.Block.Statements.All(statement => IsSilent(statement, context.SemanticModel))
             && !caught.DescendantTrivia().Any(trivia => Reasons.IsComment(trivia) && Reasons.IsReason(trivia.ToString()))
             && !IsCleanUp((TryStatementSyntax)caught.Parent!, context.SemanticModel)
             && !IsInTryMethod(caught)
@@ -65,37 +67,53 @@ public sealed class SwallowedErrorAnalyzer : DiagnosticAnalyzer
     }
 
     // WHY: any other statement may log the error, count it or put something back, and nobody but the author knows which.
-    private static bool IsSilent(StatementSyntax statement) => statement switch
+    private static bool IsSilent(StatementSyntax statement, SemanticModel model) => statement switch
     {
-        ReturnStatementSyntax { Expression: var value } => value is null || IsNothing(value),
-        ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax { Right: var value } } => IsNothing(value),
+        ReturnStatementSyntax { Expression: var value } => value is null || IsNothing(value, model),
+        ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax { Right: var value } } => IsNothing(value, model),
         _ => statement.IsKind(SyntaxKind.ContinueStatement) || statement.IsKind(SyntaxKind.BreakStatement) || statement.IsKind(SyntaxKind.EmptyStatement),
     };
 
-    private static bool IsNothing(ExpressionSyntax value) => value switch
+    private static bool IsNothing(ExpressionSyntax value, SemanticModel model) => value switch
     {
-        LiteralExpressionSyntax literal => literal.Token.Text is "null" or "default" or "false" or "\"\"" or "0",
-        PostfixUnaryExpressionSyntax { Operand: var operand } => IsNothing(operand),
+        LiteralExpressionSyntax literal => literal.IsKind(SyntaxKind.DefaultLiteralExpression) || literal.Token.Value is null or false or "" or 0 or 0u or 0L or 0ul or 0f or 0d or 0m,
+        ParenthesizedExpressionSyntax inner => IsNothing(inner.Expression, model),
+        PostfixUnaryExpressionSyntax { Operand: var operand } => IsNothing(operand, model),
         DefaultExpressionSyntax => true,
         CollectionExpressionSyntax { Elements.Count: 0 } => true,
-        BaseObjectCreationExpressionSyntax { ArgumentList: null or { Arguments.Count: 0 }, Initializer: null or { Expressions.Count: 0 } } => true,
+        BaseObjectCreationExpressionSyntax { ArgumentList: null or { Arguments.Count: 0 }, Initializer: null or { Expressions.Count: 0 } } =>
+            value is ImplicitObjectCreationExpressionSyntax || IsObjectOrCollection(model.GetTypeInfo(value).Type),
         MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Empty" } => true,
         InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Empty" }, ArgumentList.Arguments.Count: 0 } => true,
         _ => false,
     };
+
+    // WHY: new NotFoundResult() tells the caller what went wrong.
+    private static bool IsObjectOrCollection(ITypeSymbol? type) =>
+        type is not null
+        && (type.SpecialType == SpecialType.System_Object || type.AllInterfaces.Any(parent => parent.SpecialType == SpecialType.System_Collections_IEnumerable));
 
     // WHY: a clean-up must not hide the error that made it necessary, so what it throws itself is dropped on purpose.
     private static bool IsCleanUp(TryStatementSyntax tried, SemanticModel model) =>
         tried.Ancestors().TakeWhile(IsInsideMember).Any(node => node.IsKind(SyntaxKind.CatchClause) || node.IsKind(SyntaxKind.FinallyClause))
         || CleanUp.Contains(MemberName(tried))
         || (tried.Block.DescendantNodes().OfType<ExpressionStatementSyntax>().ToList() is { Count: > 0 } calls
-            && calls.All(call => IsCleanUpCall(call, model))
+            && calls.All(call => IsCleanUpCall(call.Expression, model))
             && !tried.Block.DescendantNodes().Any(node => node is ReturnStatementSyntax { Expression: not null } or LocalDeclarationStatementSyntax));
 
-    private static bool IsCleanUpCall(ExpressionStatementSyntax statement, SemanticModel model) =>
-        statement.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(call =>
+    private static bool IsCleanUpCall(ExpressionSyntax expression, SemanticModel model) => expression switch
+    {
+        AwaitExpressionSyntax awaited => IsCleanUpCall(awaited.Expression, model),
+        AssignmentExpressionSyntax assignment => IsCleanUpCall(assignment.Right, model),
+        ParenthesizedExpressionSyntax inner => IsCleanUpCall(inner.Expression, model),
+        ConditionalAccessExpressionSyntax conditional => IsCleanUpCall(conditional.WhenNotNull, model),
+        InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax waited } } call when Waits.Contains(CalledName(call)) =>
+            IsCleanUpCall(waited, model),
+        InvocationExpressionSyntax call =>
             CleanUp.Contains(CalledName(call))
-            || (CleanUpInSystem.Contains(CalledName(call)) && IsInSystem(model.GetSymbolInfo(call).Symbol?.ContainingNamespace)));
+            || (CleanUpInSystem.Contains(CalledName(call)) && IsInSystem(model.GetSymbolInfo(call).Symbol?.ContainingNamespace)),
+        _ => false,
+    };
 
     private static bool IsInSystem(INamespaceSymbol? space) =>
         space is { IsGlobalNamespace: false } && (space.ContainingNamespace.IsGlobalNamespace ? space.Name == "System" : IsInSystem(space.ContainingNamespace));
