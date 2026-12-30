@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 
 namespace DragoAnt.Analyzers;
@@ -26,19 +27,45 @@ public sealed class CommentSaysWhyCodeFix : CodeFixProvider
     public override FixAllProvider GetFixAllProvider() => FixAllProvider.Create(async (context, document, diagnostics) =>
         await DeleteAsync(document, await InEveryTargetAsync(context, document, diagnostics).ConfigureAwait(false), context.CancellationToken).ConfigureAwait(false));
 
-    // WHY: with several target frameworks a file is one document for each, and #if hides other comments in each. Different results for
-    // the same file don't merge, and dotnet format writes merge markers into it.
+    // WHY: with several target frameworks, or in several projects, a file is one document for each. #if hides other comments in each,
+    // and each can keep other prefixes. Different results for the same file don't merge, and dotnet format writes merge markers into it.
     private static async Task<IEnumerable<TextSpan>> InEveryTargetAsync(FixAllContext context, Document document, ImmutableArray<Diagnostic> diagnostics)
     {
-        var comments = diagnostics.Select(diagnostic => diagnostic.Location.SourceSpan).ToList();
+        var deleted = new HashSet<TextSpan>();
+        var kept = new HashSet<TextSpan>();
+        await SortAsync(document, diagnostics).ConfigureAwait(false);
         foreach (var linked in document.GetLinkedDocumentIds())
         {
-            var found = await context.GetDocumentDiagnosticsAsync(context.Solution.GetDocument(linked)!).ConfigureAwait(false);
-            comments.AddRange(found.Select(diagnostic => diagnostic.Location.SourceSpan));
+            var other = context.Solution.GetDocument(linked)!;
+            var found = await context.GetDocumentDiagnosticsAsync(other).ConfigureAwait(false);
+
+            // WHY: nothing found also means that nobody looked, as with a fix for one project only.
+            if (!found.IsEmpty)
+            {
+                await SortAsync(other, found).ConfigureAwait(false);
+            }
         }
 
-        return comments;
+        return deleted.Except(kept);
+
+        async Task SortAsync(Document target, ImmutableArray<Diagnostic> found)
+        {
+            var root = await target.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+            var reported = new Queue<TextSpan>(found.Select(diagnostic => diagnostic.Location.SourceSpan).OrderBy(span => span.Start));
+            foreach (var comment in root!.DescendantTrivia().Where(IsComment).Select(trivia => trivia.Span))
+            {
+                while (reported.Count > 0 && reported.Peek().End < comment.End)
+                {
+                    reported.Dequeue();
+                }
+
+                (reported.Count > 0 && reported.Peek().Contains(comment) ? deleted : kept).Add(comment);
+            }
+        }
     }
+
+    private static bool IsComment(SyntaxTrivia trivia) =>
+        trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia);
 
     /// <inheritdoc />
     public override Task RegisterCodeFixesAsync(CodeFixContext context)
@@ -58,15 +85,15 @@ public sealed class CommentSaysWhyCodeFix : CodeFixProvider
         return document.WithText(text.WithChanges(Runs(comments, text).Select(run => Delete(run, text))));
     }
 
-    /// <summary>Comments with only spaces between them count as one.</summary>
+    /// <summary>Comments on one line with nothing between them count as one.</summary>
     private static List<TextSpan> Runs(IEnumerable<TextSpan> comments, SourceText text)
     {
         var runs = new List<TextSpan>();
         foreach (var comment in comments.Distinct().OrderBy(comment => comment.Start))
         {
-            if (runs.Count > 0 && Spaces(runs[runs.Count - 1].End, text) == comment.Start)
+            if (runs.Count > 0 && Spaces(runs[runs.Count - 1].End, text) >= comment.Start)
             {
-                runs[runs.Count - 1] = TextSpan.FromBounds(runs[runs.Count - 1].Start, comment.End);
+                runs[runs.Count - 1] = TextSpan.FromBounds(runs[runs.Count - 1].Start, System.Math.Max(runs[runs.Count - 1].End, comment.End));
             }
             else
             {
@@ -77,10 +104,10 @@ public sealed class CommentSaysWhyCodeFix : CodeFixProvider
         return runs;
     }
 
-    /// <summary>Where the spaces and tabs from <paramref name="start"/> on end.</summary>
+    /// <summary>Where the white space from <paramref name="start"/> on ends, on the same line.</summary>
     private static int Spaces(int start, SourceText text)
     {
-        while (start < text.Length && text[start] is ' ' or '\t')
+        while (start < text.Length && char.IsWhiteSpace(text[start]) && !SyntaxFacts.IsNewLine(text[start]))
         {
             start++;
         }
