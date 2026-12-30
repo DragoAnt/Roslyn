@@ -171,6 +171,34 @@ public sealed class CommentSaysWhyTests
         }
         """);
 
+#if NET11_0_OR_GREATER
+    // WHY: only the newest compiler, which the tests for net11.0 use, knows this syntax.
+    [Fact]
+    public async Task Comments_in_the_syntax_of_CSharp_15_are_found()
+    {
+        var tree = CSharpSyntaxTree.ParseText(
+            """
+            public union Pet(Cat, /* one */ Dog);
+            public closed record Gate;
+            public static class Names
+            {
+                extension(IEnumerable<int> list) { public int this[int /* two */ index] => list.ElementAt(index); }
+                public static HashSet<string> Set(string[] values) => [with(/* three */ StringComparer.Ordinal), .. values];
+                public static void Walk(int[] cells)
+                {
+                    outer: foreach (var cell in cells) { continue /* four */ outer; }
+                }
+            }
+            """,
+            new CSharpParseOptions(LanguageVersion.CSharp15),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Empty(tree.GetDiagnostics(TestContext.Current.CancellationToken));
+        var found = await CSharpCompilation.Create("test", [tree]).WithAnalyzers([new CommentSaysWhyAnalyzer()]).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(4, found.Length);
+    }
+#endif
+
     [Fact]
     public async Task Every_rule_has_a_page()
     {

@@ -21,6 +21,8 @@ public sealed class ConsumerBuild : IAsyncLifetime
 
     public DotNetResult SharedPack { get; private set; } = null!;
 
+    public DotNetResult AnalyzersPack { get; private set; } = null!;
+
     public DotNetResult CodeFixBuild { get; private set; } = null!;
 
     public DotNetResult AnalyzerPack { get; private set; } = null!;
@@ -37,10 +39,8 @@ public sealed class ConsumerBuild : IAsyncLifetime
         File.Copy(Path.Combine(RepositoryRoot, "global.json"), Path.Combine(Root, "global.json"));
         await File.WriteAllTextAsync(Path.Combine(Root, ".editorconfig"), "root = true\n", cancellationToken);
 
-        SharedPack = (await DotNet.RunAsync(RepositoryRoot, cancellationToken,
-            "pack", Path.Combine(RepositoryRoot, "src", "DragoAnt.Roslyn.Shared.Sources", "DragoAnt.Roslyn.Shared.Sources.csproj"),
-            "-c", "Release", "-o", Feed, "--artifacts-path", Path.Combine(Root, "artifacts"),
-            $"-p:Version={SharedVersion}", "--disable-build-servers", "-nologo")).EnsureSuccess();
+        SharedPack = (await PackAsync("DragoAnt.Roslyn.Shared.Sources", cancellationToken)).EnsureSuccess();
+        AnalyzersPack = (await PackAsync("DragoAnt.Analyzers", cancellationToken)).EnsureSuccess();
 
         CodeFixBuild = (await Consume(cancellationToken, "build", "Contoso.Rules.CodeFixes")).EnsureSuccess();
         AnalyzerPack = (await Consume(cancellationToken, "pack", "Contoso.Rules.Analyzers")).EnsureSuccess();
@@ -48,8 +48,24 @@ public sealed class ConsumerBuild : IAsyncLifetime
         AppBuild = (await Consume(cancellationToken, "build", "Contoso.App")).EnsureSuccess();
     }
 
+    /// <summary>Builds <paramref name="project"/> with the oldest .NET 10 SDK on this computer.</summary>
+    public async Task<DotNetResult> BuildOnOldestSdkAsync(string project, CancellationToken cancellationToken)
+    {
+        var folder = Path.Combine(Consumer, project);
+        await File.WriteAllTextAsync(Path.Combine(folder, "global.json"), """{ "sdk": { "version": "10.0.100", "rollForward": "latestPatch" } }""", cancellationToken);
+        return await DotNet.RunAsync(folder, cancellationToken, ConsumeArguments("build", project + ".csproj", ["--no-incremental"]));
+    }
+
+    private Task<DotNetResult> PackAsync(string project, CancellationToken cancellationToken) =>
+        DotNet.RunAsync(RepositoryRoot, cancellationToken,
+            "pack", Path.Combine(RepositoryRoot, "src", project, project + ".csproj"),
+            "-c", "Release", "-o", Feed, "--artifacts-path", Path.Combine(Root, "artifacts"),
+            $"-p:Version={SharedVersion}", "--disable-build-servers", "-nologo");
+
     public Task<DotNetResult> Consume(CancellationToken cancellationToken, string command, string project, params string[] extra) =>
-        DotNet.RunAsync(Consumer, cancellationToken,
+        DotNet.RunAsync(Consumer, cancellationToken, ConsumeArguments(command, project, extra));
+
+    private string[] ConsumeArguments(string command, string project, string[] extra) =>
         [
             command, project, "-nologo",
             .. command == "msbuild" ? ["-p:Configuration=Release", "-nodeReuse:false"] : new[] { "-c", "Release", "--disable-build-servers" },
@@ -57,7 +73,7 @@ public sealed class ConsumerBuild : IAsyncLifetime
             $"-p:RestorePackagesPath={Packages}",
             $"-p:RestoreAdditionalProjectFallbackFolders={GlobalPackagesFolder}",
             .. extra,
-        ]);
+        ];
 
     public string Output(string project) =>
         Path.Combine(Consumer, project, "bin", "Release", "netstandard2.0", project + ".dll");
