@@ -1,5 +1,5 @@
 <Project>
 
-  <Import Project="Sdk.targets" Sdk="DragoAnt.Build.Sdk" />
+  <Import Project="Sdk.targets" Sdk="DragoAnt.Build.Sdk.Own" />
 
 </Project>

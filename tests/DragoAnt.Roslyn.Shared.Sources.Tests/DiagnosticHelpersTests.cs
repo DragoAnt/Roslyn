@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 
 namespace DragoAnt.Roslyn.Shared.Tests;
@@ -16,7 +17,7 @@ public sealed class DiagnosticHelpersTests
         var diagnostic = DiagnosticHelpers.Create(Rule, null, "x");
 
         diagnostic.Location.Should().Be(Location.None);
-        diagnostic.GetMessage().Should().Be("Value 'x' is not valid");
+        diagnostic.GetMessage(CultureInfo.InvariantCulture).Should().Be("Value 'x' is not valid");
     }
 
     [Fact]
@@ -35,7 +36,7 @@ public sealed class DiagnosticHelpersTests
         DiagnosticHelpers.Guard(Fault, reported.Add, () => throw new InvalidOperationException("boom"));
 
         reported.Should().ContainSingle()
-            .Which.GetMessage().Should().Be("System.InvalidOperationException: boom");
+            .Which.GetMessage(CultureInfo.InvariantCulture).Should().Be("System.InvalidOperationException: boom");
         reported[0].Location.Should().Be(Location.None);
     }
 
@@ -73,7 +74,7 @@ public sealed class DiagnosticHelpersTests
 
         callback(context);
 
-        context.Reported.Should().ContainSingle().Which.GetMessage().Should().Be("System.FormatException: ctx");
+        context.Reported.Should().ContainSingle().Which.GetMessage(CultureInfo.InvariantCulture).Should().Be("System.FormatException: ctx");
     }
 
     private sealed class FakeContext
