@@ -1,0 +1,128 @@
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
+
+namespace DragoAnt.Roslyn.Testing;
+
+/// <summary>Checks that an incremental generator does its work once, and not after every key the user presses.</summary>
+public static class GeneratorCheck
+{
+    /// <summary>
+    /// Runs the generator, edits the code, and runs it again. The generated code must compile; each named step must come from the cache in the
+    /// second run; and no output of a named step may hold a compilation, symbol, syntax node, syntax tree, operation or semantic model.
+    /// </summary>
+    /// <param name="generator">The generator.</param>
+    /// <param name="compilation">Code that gives every named step something to do.</param>
+    /// <param name="steps">The names the generator gives its steps with <c>WithTrackingName</c>.</param>
+    /// <param name="edit">An edit that must not matter to the steps. Without it: a comment at the end of every file.</param>
+    /// <param name="configure">Gives the driver additional files or options.</param>
+    /// <param name="cancellationToken">Stops the check.</param>
+    /// <returns>The second run, for a look at the generated sources.</returns>
+    /// <exception cref="RoslynTestingException">Something does not hold, or a step did not run, so that nothing was checked.</exception>
+    public static GeneratorDriverRunResult Run(
+        IIncrementalGenerator generator,
+        Compilation compilation,
+        IReadOnlyList<string> steps,
+        Func<Compilation, Compilation>? edit = null,
+        Func<GeneratorDriver, GeneratorDriver>? configure = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (steps.Count == 0)
+        {
+            throw new ArgumentException("Name at least one step, or nothing is checked. The generator names a step with WithTrackingName.", nameof(steps));
+        }
+
+        var edited = (edit ?? CommentEveryFile)(compilation);
+        if (ReferenceEquals(edited, compilation))
+        {
+            throw new ArgumentException("The edit changed nothing, so the second run would always come from the cache.", nameof(edit));
+        }
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [generator.AsSourceGenerator()],
+            parseOptions: compilation.SyntaxTrees.FirstOrDefault()?.Options as CSharpParseOptions,
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+        driver = configure?.Invoke(driver) ?? driver;
+
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _, cancellationToken);
+        var first = Result(driver, "first");
+        Compiles(output, cancellationToken);
+        foreach (var step in steps)
+        {
+            HoldsValuesOnly(step, Outputs(first, step));
+        }
+
+        driver = driver.RunGenerators(edited, cancellationToken);
+        var second = Result(driver, "second");
+        foreach (var step in steps)
+        {
+            IsCached(step, Outputs(second, step));
+        }
+
+        return driver.GetRunResult();
+    }
+
+    // WHY: it makes every tree new and moves nothing. A step that keeps a node or a location is caught, one that keeps values is not.
+    private static Compilation CommentEveryFile(Compilation compilation) =>
+        compilation.SyntaxTrees.Aggregate(compilation, (all, tree) =>
+        {
+            var text = tree.GetText();
+            return all.ReplaceSyntaxTree(tree, tree.WithChangedText(text.WithChanges(new TextChange(new TextSpan(text.Length, 0), "\n// edited"))));
+        });
+
+    private static GeneratorRunResult Result(GeneratorDriver driver, string run)
+    {
+        var result = driver.GetRunResult().Results.Single();
+        return result.Exception is { } exception
+            ? throw new RoslynTestingException($"The generator threw in the {run} run. {exception.GetType()}: {exception.Message}", exception)
+            : result;
+    }
+
+    private static void Compiles(Compilation output, CancellationToken cancellationToken)
+    {
+        var errors = output.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
+        if (errors.Count == 0)
+        {
+            return;
+        }
+
+        var message = new StringBuilder("The code does not compile together with the generated code:").AppendLine();
+        foreach (var error in errors.Take(5))
+        {
+            var line = error.Location.SourceTree?.GetText(cancellationToken).Lines[error.Location.GetLineSpan().StartLinePosition.Line];
+            message.Append("    ").AppendLine(CSharpDiagnosticFormatter.Instance.Format(error, System.Globalization.CultureInfo.InvariantCulture));
+            message.Append("        ").AppendLine(line?.ToString().Trim());
+        }
+
+        throw new RoslynTestingException(message.ToString());
+    }
+
+    private static List<(object Value, IncrementalStepRunReason Reason)> Outputs(GeneratorRunResult result, string step)
+    {
+        List<(object, IncrementalStepRunReason)> outputs = result.TrackedSteps.TryGetValue(step, out var runs) ? [.. runs.SelectMany(run => run.Outputs)] : [];
+        return outputs.Count > 0 ? outputs : throw new RoslynTestingException(
+            $"The step '{step}' gave no output, so nothing was checked. The generator names it with WithTrackingName, and the code must give it something to do. " +
+            $"Steps that ran: {string.Join(", ", result.TrackedSteps.Keys.Order(StringComparer.Ordinal))}.");
+    }
+
+    private static void IsCached(string step, List<(object Value, IncrementalStepRunReason Reason)> outputs)
+    {
+        var again = outputs.Where(output => output.Reason is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged)).ToList();
+        if (again.Count > 0)
+        {
+            throw new RoslynTestingException(
+                $"The step '{step}' is not cached: {again.Count} of {outputs.Count} outputs are not the same after an edit that does not matter. " +
+                $"The first is {again[0].Reason}: {again[0].Value}. Does the type of the output compare by value, its lists too?");
+        }
+    }
+
+    private static void HoldsValuesOnly(string step, List<(object Value, IncrementalStepRunReason Reason)> outputs)
+    {
+        if (HeldObjects.Find(outputs.Select(output => output.Value)) is var (path, type))
+        {
+            throw new RoslynTestingException(
+                $"The step '{step}' keeps a {type.Name}: {path}. It keeps the whole compilation in memory, and is never the same after an edit. Take the values you need out of it.");
+        }
+    }
+}

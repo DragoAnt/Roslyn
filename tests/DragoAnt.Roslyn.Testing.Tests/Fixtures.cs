@@ -1,0 +1,65 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+
+namespace DragoAnt.Roslyn.Testing.Tests;
+
+/// <summary>A rule in one line: which places of a tree it reports.</summary>
+internal sealed class Rule(Func<SemanticModel, IEnumerable<TextSpan>> find, bool enabled = true) : DiagnosticAnalyzer
+{
+    private readonly DiagnosticDescriptor _descriptor = new("T1", "Title", "Message", "Tests", DiagnosticSeverity.Warning, enabled);
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [_descriptor];
+
+    /// <summary>Reports every place where the text has the word.</summary>
+    public static Rule Word(string word, bool enabled = true) => new(model => Places(model.SyntaxTree.ToString(), word), enabled);
+
+    public static IEnumerable<TextSpan> Places(string text, string word)
+    {
+        for (var at = text.IndexOf(word, StringComparison.Ordinal); at >= 0; at = text.IndexOf(word, at + word.Length, StringComparison.Ordinal))
+        {
+            yield return new TextSpan(at, word.Length);
+        }
+    }
+
+    public override void Initialize(AnalysisContext context)
+    {
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+        context.EnableConcurrentExecution();
+        context.RegisterSemanticModelAction(model =>
+        {
+            foreach (var span in find(model.SemanticModel))
+            {
+                model.ReportDiagnostic(Diagnostic.Create(_descriptor, Location.Create(model.SemanticModel.SyntaxTree, span)));
+            }
+        });
+    }
+}
+
+/// <summary>Fixes that replace the reported text, one per replacement.</summary>
+internal sealed class Fix(params Func<string, string>[] replace) : CodeFixProvider
+{
+    public bool WithFixAll { get; init; } = true;
+
+    public override ImmutableArray<string> FixableDiagnosticIds => ["T1"];
+
+    public override FixAllProvider? GetFixAllProvider() => WithFixAll ? WellKnownFixAllProviders.BatchFixer : null;
+
+    public override Task RegisterCodeFixesAsync(CodeFixContext context)
+    {
+        for (var i = 0; i < replace.Length; i++)
+        {
+            var to = replace[i];
+            context.RegisterCodeFix(CodeAction.Create($"Fix {i}", async token =>
+            {
+                var text = await context.Document.GetTextAsync(token);
+                return context.Document.WithText(text.Replace(context.Span, to(text.ToString(context.Span))));
+            }, $"Fix {i}"), context.Diagnostics);
+        }
+
+        return Task.CompletedTask;
+    }
+}
