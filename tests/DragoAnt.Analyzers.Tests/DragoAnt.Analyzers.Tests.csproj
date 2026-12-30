@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/DragoAnt.Analyzers/DragoAnt.Analyzers.csproj" />
     <ProjectReference Include="../../src/DragoAnt.CodeFixes/DragoAnt.CodeFixes.csproj" />
+    <ProjectReference Include="../../src/DragoAnt.Roslyn.Testing/DragoAnt.Roslyn.Testing.csproj" />
   </ItemGroup>
 
 </Project>
