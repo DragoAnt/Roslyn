@@ -29,10 +29,10 @@ var page = items.Take(5);
 The first build can report hundreds. Make the rule a suggestion for the start, then fix one project after the other:
 
 ```sh
-dotnet format analyzers src/App --diagnostics DA0001 --severity warn
+dotnet format analyzers src/App --diagnostics DA0001 --severity info
 ```
 
-Read the diff before you commit: a comment with a real reason and without the prefix goes too.
+`--severity info` includes suggestions; `warn` would skip them. Read the diff before you commit: a comment with a real reason and without the prefix goes too.
 
 The package is also a small example of an analyzer built on [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources).
 

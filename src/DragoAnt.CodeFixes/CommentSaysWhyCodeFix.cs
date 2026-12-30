@@ -42,6 +42,13 @@ public sealed class CommentSaysWhyCodeFix : CodeFixProvider
         var before = text.ToString(TextSpan.FromBounds(first.Start, comment.Start));
         var after = text.ToString(TextSpan.FromBounds(comment.End, last.End));
 
+        // WHY: in front of code the indentation belongs to the code. A second comment behind this one deletes the spaces between them itself.
+        var code = after.TrimStart();
+        if (string.IsNullOrWhiteSpace(before) && code.Length > 0 && code[0] != '/')
+        {
+            return document.WithText(text.Replace(TextSpan.FromBounds(comment.Start, last.End - code.Length), string.Empty));
+        }
+
         // WHY: alone on its lines, the comment would leave an empty line; behind code, the spaces before it.
         var delete = string.IsNullOrWhiteSpace(before) && string.IsNullOrWhiteSpace(after)
             ? TextSpan.FromBounds(first.Start, last.EndIncludingLineBreak)

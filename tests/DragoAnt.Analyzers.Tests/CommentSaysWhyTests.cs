@@ -81,6 +81,42 @@ public sealed class CommentSaysWhyTests
         """);
 
     [Fact]
+    public Task A_reason_behind_code_goes_on_below_its_first_line() => Fixes(
+        """
+        public class Cart
+        {
+            public int Limit = 5; // WHY: the order service rejects
+                                  // more than five
+            {|DA0001:// The size|}
+            public int Size = 1;
+        }
+        """,
+        """
+        public class Cart
+        {
+            public int Limit = 5; // WHY: the order service rejects
+                                  // more than five
+            public int Size = 1;
+        }
+        """);
+
+    [Theory]
+    [InlineData("// WHY:")]
+    [InlineData("/* WHY: */")]
+    [InlineData("//// int size = 5;")]
+    [InlineData("/////////////")]
+    [InlineData("/**/")]
+    [InlineData("/*** The limit ***/")]
+    public Task Without_words_or_only_looking_like_documentation_it_goes(string comment) => Fixes(
+        $"public class Cart\n{{\n    {{|DA0001:{comment}|}}\n    public int Limit = 5;\n}}\n",
+        "public class Cart\n{\n    public int Limit = 5;\n}\n");
+
+    [Fact]
+    public Task Before_code_the_indentation_stays() => Fixes(
+        "public class Cart\n{\n    {|DA0001:/* one */|} public int Limit = 5;\n}\n",
+        "public class Cart\n{\n    public int Limit = 5;\n}\n");
+
+    [Fact]
     public Task Code_without_a_space_behind_the_comment_does_not_join() => Fixes(
         """
         public class Cart
@@ -107,6 +143,14 @@ public sealed class CommentSaysWhyTests
     [InlineData("// TODO: ask the order team")]
     [InlineData("// ReSharper disable once InconsistentNaming")]
     [InlineData("//lang=json")]
+    [InlineData("/*\n     * WHY: the order service rejects\n     * more than five\n     */")]
+    [InlineData("/*\r\n       TODO: ask the order team\r\n     */")]
+    [InlineData("// WHY:\n    // the order service rejects more than five")]
+    [InlineData("// csharpier-ignore")]
+    [InlineData("// NOSONAR")]
+    [InlineData("// cSpell:disable-next-line")]
+    [InlineData("// Stryker disable once all")]
+    [InlineData("// @formatter:off")]
     public async Task What_is_allowed_is_not_reported(string comment)
     {
         var source = $"public class Cart\n{{\n    {comment}\n    public int Limit = 5;\n}}\n";

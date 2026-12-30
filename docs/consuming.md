@@ -2,8 +2,6 @@
 
 [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources) adds `.cs` files to the project that references it. This page shows how an analyzer, a source generator or a code fix references it, which parts each one gets, and how to work on the sources from a local checkout.
 
-[DragoAnt.MSBuildKit](https://github.com/DragoAnt/MSBuildKit) will add the reference to every Roslyn project on its own from its next minor release; until then, add it by hand as below.
-
 ## Reference it
 
 In the project of the analyzer, generator or code fix (not in the package that ships it to users):

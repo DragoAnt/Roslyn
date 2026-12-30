@@ -1,11 +1,12 @@
-# DragoAnt.Roslyn
+# DragoAnt.Roslyn.Shared.Sources
 
 Source-only helpers for Roslyn analyzers, source generators and code fixes: each component compiles its own `internal` copy, so no helper assembly has to load next to it and two packages built against different helper versions never collide.
-
 
 ## Overview
 
 [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources) is a [development dependency](https://learn.microsoft.com/nuget/reference/nuspec#developmentdependency) with no `lib/` folder. Its `build/` targets add `.cs` files to the referencing project, which compiles them as `internal` types in the `DragoAnt.Roslyn.Shared` namespace. They show up in Solution Explorer under `.da.shared/<Part>/`.
+
+[Release notes](https://github.com/DragoAnt/Roslyn/releases) · [Issues](https://github.com/DragoAnt/Roslyn/issues)
 
 ## Key features
 
@@ -68,6 +69,5 @@ public sealed class PathAnalyzer : DiagnosticAnalyzer
     }
 }
 ```
-
 
 Licensed under the [MIT licence](https://github.com/DragoAnt/Roslyn/blob/main/LICENSE).

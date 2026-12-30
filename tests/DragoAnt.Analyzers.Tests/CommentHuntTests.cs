@@ -13,10 +13,10 @@ public sealed class CommentHuntTests
 {
     private static readonly string[] Comments =
     [
-        "/* x */", "/*x*/", " /* x */ ", "/* a\n   b */", " // x\n", "//x\n", "\n// x\n// y\n", "\n    // x\n", "\n/* x */\n", "\t// x\n", "\n// x\n\n// y\n", "/* x */ // y\n",
+        "/* x */", "/*x*/", " /* x */ ", "/* a\n   b */", " // x\n", "//x\n", "\n// x\n// y\n", "\n    // x\n", "\n/* x */\n", "\t// x\n", "\n// x\n\n// y\n", "/* x */ // y\n", "/*\n * x\n */", "////x\n",
     ];
 
-    private static readonly string[] Kept = ["/* WHY: x */", " // WHY: x\n", "\n// WHY: x\n// y\n", "\n// TODO x\n", "\n/// x\n"];
+    private static readonly string[] Kept = ["/* WHY: x */", "/*\n * WHY: x\n */", " // WHY: x\n", "\n// WHY: x\n// y\n", "\n// TODO x\n", "\n/// x\n"];
 
     /// <summary>The C# files of a folder: this repository's, or the ones HUNT_SOURCES names.</summary>
     public static IEnumerable<TheoryDataRow<string>> Files()
