@@ -11,7 +11,7 @@ git clone https://github.com/DragoAnt/Roslyn.git
 cd Roslyn
 ```
 
-You need the .NET SDK pinned in [global.json](./global.json), plus the .NET 8 runtime so the unit tests run for every target framework, and access to nuget.org: the consumer-build tests restore real packages. Then run the same steps as CI:
+You need the .NET SDK pinned in [global.json](./global.json), plus a .NET SDK 10.0.1xx: the unit tests also run on .NET 10, and the consumer-build tests prove that the packages work on that oldest SDK. You also need access to nuget.org, because those tests restore real packages. Then run the same steps as CI:
 
 ```sh
 dotnet restore
@@ -23,7 +23,7 @@ The stack:
 
 - [xUnit v3](https://xunit.net/docs/getting-started/v3/cmdline) on [Microsoft.Testing.Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) v2.
 - [AwesomeAssertions](https://github.com/AwesomeAssertions/AwesomeAssertions) for assertions.
-- [Microsoft.CodeAnalysis.CSharp](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp) at the 5.0.0 floor; Dependabot leaves `Microsoft.CodeAnalysis.*` alone on purpose.
+- [Microsoft.CodeAnalysis.CSharp](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp) at the 5.0.0 floor, for what we ship and for the tests on `net10.0`; the tests on `net11.0` use the newest compiler, so new C# syntax is tested too. Dependabot leaves `Microsoft.CodeAnalysis.*` alone on purpose.
 
 ## Tests
 

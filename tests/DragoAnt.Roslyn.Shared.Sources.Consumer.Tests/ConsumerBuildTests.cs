@@ -94,6 +94,22 @@ public sealed class ConsumerBuildTests(ConsumerBuild build) : IClassFixture<Cons
     }
 
     [Fact]
+    public async Task TheOldestSdk10_RunsTheAnalyzerAndTheGenerator()
+    {
+        var result = (await build.BuildOnOldestSdkAsync("Contoso.App", TestContext.Current.CancellationToken)).EnsureSuccess();
+
+        result.Output.Should().MatchRegex(@"Program\.cs\(12,52\): warning CTR001").And.NotContain("CS9057");
+    }
+
+    [Fact]
+    public async Task TheOldestSdk10_RunsDragoAntAnalyzers()
+    {
+        var result = (await build.BuildOnOldestSdkAsync("Contoso.Comments", TestContext.Current.CancellationToken)).EnsureSuccess();
+
+        result.Output.Should().MatchRegex(@"Cart\.cs\(5,5\): warning DA0001").And.NotContain("CS9057");
+    }
+
+    [Fact]
     public void TheHeader_KeepsTheConsumersOwnRules_OffTheSharedFiles()
     {
         var flagged = Regex.Matches(build.AnalyzerPack.Output, @"([^\s\\/]+\.cs)\(\d+,\d+\): warning IDE0160")
