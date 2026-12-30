@@ -21,7 +21,7 @@ In the project of the analyzer, generator or code fix (not in the package that s
 | Role | `DragoAntRoslynSharedParts` | Compiled in |
 | --- | --- | --- |
 | Analyzer | `Common` | `SyntaxHelpers`, `OperationHelpers`, `LocationHelpers`, `SiteHelpers`, `DiagnosticHelpers`, `BuildProperties` |
-| Analyzer that collects data | `Common;Collecting` | what an analyzer gets, `JsonTextWriter` and `FaultLog` |
+| Analyzer that collects data | `Common;Collecting` | what an analyzer gets, `FaultLog`, `PackageMap` and `JsonTextWriter` |
 | Source generator | `Common;Generators` | what an analyzer gets and `EquatableArray<T>` |
 | Code fix | `Common;CodeFixes` | what an analyzer gets and `LiteralRewriter` (it needs [Microsoft.CodeAnalysis.CSharp.Workspaces](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp.Workspaces), which only a code fix references) |
 | Any of them, with `record` or `init` on `netstandard2.0` | add `Polyfills` | `IsExternalInit`. Leave it out when another package, such as PolySharp, brings it |
@@ -49,6 +49,24 @@ Two consequences:
 - Do not grant `InternalsVisibleTo` from an analyzer to its code fix. Both carry an `internal` copy of the same types, and the code fix would see two (`CS0436`). Keep diagnostic ids as `public` constants in the analyzer.
 - The package never adds a run-time dependency; nothing from it is loaded next to your analyzer.
 
+## Packages in an analyzer
+
+The compiler knows assemblies and no packages. `PackageMap`, in the part `Collecting`, says which package or project an assembly came from. It reads a file that the build writes before the compile, so your package has to bring a targets file:
+
+1. In the project that makes your package, set `DragoAntRoslynPackPackageMap` to `true`. The package then carries `AnalyzerPackageMap.targets` in its `build` folder.
+2. Import it from the targets file of your package, and turn it on:
+
+   ```xml
+   <Project>
+     <Import Project="AnalyzerPackageMap.targets" />
+     <PropertyGroup>
+       <AnalyzerPackageMap>true</AnalyzerPackageMap>
+     </PropertyGroup>
+   </Project>
+   ```
+
+3. In the analyzer, call `PackageMap.Read(context.Options.AdditionalFiles)` once and `Find(assembly)` for each assembly. It gives the name of a package with its version, the name of a project without one, and `null` for an assembly that came as a file.
+
 ## Work on the sources from a checkout
 
 Point the package's targets at a local clone of [DragoAnt/Roslyn](https://github.com/DragoAnt/Roslyn) instead of the cache:
@@ -66,4 +84,5 @@ The folder must hold `Common/` and a folder for each other part you name; a fold
 | Property | Default | Meaning |
 | --- | --- | --- |
 | `DragoAntRoslynSharedParts` | empty (`Common` only) | `;`-separated parts: `Common`, `Generators`, `CodeFixes`, `Collecting`, `Polyfills` |
+| `DragoAntRoslynPackPackageMap` | empty | `true` puts `AnalyzerPackageMap.targets` into the package of this project ([packages in an analyzer](#packages-in-an-analyzer)) |
 | `DragoAntRoslynSharedSourceRoot` | the package's `src/` | the folder the parts are compiled from |

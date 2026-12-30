@@ -51,4 +51,19 @@
              Text="DragoAntRoslynSharedSourceRoot '$(DragoAntRoslynSharedSourceRoot)' has no Common folder, so no shared helper is compiled." />
   </Target>
 
+  <!-- DragoAntRoslynPackPackageMap puts AnalyzerPackageMap.targets into the build folder of the package of this project. -->
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_DragoAntRoslynPackPackageMap</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <Target Name="_DragoAntRoslynPackPackageMap" Condition="'$(DragoAntRoslynPackPackageMap)'=='true'">
+    <!-- Pack asks each framework of the project. One of them gives the file. -->
+    <PropertyGroup>
+      <_DragoAntRoslynFirstFramework>$(TargetFrameworks.Split(';')[0].Trim())</_DragoAntRoslynFirstFramework>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_DragoAntRoslynFirstFramework)'=='' or '$(_DragoAntRoslynFirstFramework)'=='$(TargetFramework)'">
+      <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)AnalyzerPackageMap.targets" PackagePath="build/" />
+    </ItemGroup>
+  </Target>
+
 </Project>

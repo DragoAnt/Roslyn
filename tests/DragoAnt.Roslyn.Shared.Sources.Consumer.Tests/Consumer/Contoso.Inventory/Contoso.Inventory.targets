@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="AnalyzerPackageMap.targets" />
+  <PropertyGroup>
+    <AnalyzerPackageMap Condition="'$(AnalyzerPackageMap)'==''">true</AnalyzerPackageMap>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
+  </ItemGroup>
+</Project>
