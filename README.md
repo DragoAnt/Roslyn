@@ -47,6 +47,13 @@ dotnet add package DragoAnt.Roslyn.Shared.Sources
 
 Add it to the analyzer, generator or code-fix project, keep `PrivateAssets="all"` on the reference, and name the parts with `DragoAntRoslynSharedParts` ([consuming](./docs/consuming.md)).
 
+## Requirements
+
+| What | Needed |
+| --- | --- |
+| Your component | targets `netstandard2.0` |
+| The .NET SDK that builds with your component | 10 or later: the helpers are built against Roslyn 5.0 |
+
 ## Quick start
 
 An analyzer that flags a space in any string passed to a parameter named `path`, at the column of the space:
