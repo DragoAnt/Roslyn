@@ -3,7 +3,7 @@
   <Import Project="$(CodeAnalyzerCommonPropsPath)" />
 
   <PropertyGroup>
-    <Description>Rules for .NET code that people and coding agents write together: each finding says what is wrong and what to do. A comment says why, a warning that is switched off too, an error does not disappear, a result is looked at, an exception says what went wrong, and text does not depend on the language of the computer.</Description>
+    <Description>Rules for .NET code that people and coding agents write together: each finding says what is wrong and what to do. A comment says why, a warning that is switched off too, an error does not disappear, a result is looked at, an exception says what went wrong, and text does not depend on the culture of the computer.</Description>
     <PackageTags>roslyn;analyzers;code-fixes;agents;comments;exceptions;culture</PackageTags>
   </PropertyGroup>
 

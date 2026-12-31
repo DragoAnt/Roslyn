@@ -129,12 +129,11 @@ public sealed class RulePageTests
 
     [Theory]
     [MemberData(nameof(Ids))]
-    public async Task The_rule_is_listed_in_the_article_and_in_the_readme(string id)
+    public async Task The_rule_is_listed_in_the_readme_of_the_package(string id)
     {
-        var token = TestContext.Current.CancellationToken;
+        var readme = await File.ReadAllTextAsync(Path.Combine(Repository.Root, "src", "DragoAnt.Analyzers", "package.readme.md"), TestContext.Current.CancellationToken);
 
-        Assert.Contains($"| [`{id}`](./rules/{id}.md) |", await File.ReadAllTextAsync(Path.Combine(Repository.Root, "docs", "rules-for-agents.md"), token), StringComparison.Ordinal);
-        Assert.Contains($"| [`{id}`](./docs/rules/{id}.md) |", await File.ReadAllTextAsync(Path.Combine(Repository.Root, "README.md"), token), StringComparison.Ordinal);
+        Assert.Contains($"| [{id}](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/{id}.md) |", readme, StringComparison.Ordinal);
     }
 
     /// <summary>A block is a whole file, members of a class, or statements of a method: the first of these that compiles.</summary>

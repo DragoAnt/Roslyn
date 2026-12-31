@@ -14,20 +14,10 @@ Source-only helpers for Roslyn analyzers, source generators and code fixes: each
 | Package | For |
 | --- | --- |
 | [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources) | who writes an analyzer, a source generator or a code fix: this page |
-| [DragoAnt.Analyzers](./src/DragoAnt.Analyzers/package.readme.md) | every .NET repository: rules for code that people and coding agents write together. It is built on the first package, so it is the example too. First rule: [a comment says why](./docs/rules/DA0001.md) |
+| [DragoAnt.Analyzers](./src/DragoAnt.Analyzers/package.readme.md) | every .NET repository: seven rules for code that people and coding agents write together. It is built on the first package, so it is the example too |
 | [DragoAnt.Roslyn.Testing](./src/DragoAnt.Roslyn.Testing/package.readme.md) | who tests an analyzer, a fix or a generator: runs it over real and over broken code and checks what must always hold ([testing](./docs/testing.md)) |
 
-**A lint for your coding agent?** An agent forgets the rule in your text file, but it reads every warning of the build. Which of its mistakes can a warning catch, what should the message say, and how do you write such a rule in an evening? [The agent reads every warning](./docs/rules-for-agents.md)
-
-| Rule | What it asks for |
-| --- | --- |
-| [`DA0001`](./docs/rules/DA0001.md) | A comment gives a reason, or it goes. |
-| [`DA0002`](./docs/rules/DA0002.md) | A risky warning that is switched off in the code says why. |
-| [`DA0003`](./docs/rules/DA0003.md) | A `catch` of every error leaves a trace, or says why not. |
-| [`DA0004`](./docs/rules/DA0004.md) | A result that can say "failed" is looked at. |
-| [`DA0005`](./docs/rules/DA0005.md) | An exception says what went wrong. |
-| [`DA0006`](./docs/rules/DA0006.md) | Who sorts text says how. |
-| [`DA0007`](./docs/rules/DA0007.md) | A number or a date becomes text in a language somebody chose. |
+**A lint for your coding agent?** We gave sixteen agents the same task, half of them with our rules in the build. Which mistakes did the rules stop, which not, and how do you write such a rule in an evening? [An agent repairs what it can see](./docs/rules-for-agents.md)
 
 ## Overview
 

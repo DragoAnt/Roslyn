@@ -9,6 +9,8 @@ namespace DragoAnt.Roslyn.Shared.Consumer.Tests;
 /// </summary>
 public sealed class ConsumerBuild : IAsyncLifetime
 {
+    private const string OldestSdk = """{ "sdk": { "version": "10.0.100", "rollForward": "latestPatch" } }""";
+
     public string Root { get; } = Path.Combine(Path.GetTempPath(), "dragoant-roslyn-consumer", Guid.NewGuid().ToString("N")[..12]);
 
     public string SharedVersion { get; } = "1.0.0-consumer." + DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
@@ -52,8 +54,42 @@ public sealed class ConsumerBuild : IAsyncLifetime
     public async Task<DotNetResult> BuildOnOldestSdkAsync(string project, CancellationToken cancellationToken)
     {
         var folder = Path.Combine(Consumer, project);
-        await File.WriteAllTextAsync(Path.Combine(folder, "global.json"), """{ "sdk": { "version": "10.0.100", "rollForward": "latestPatch" } }""", cancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(folder, "global.json"), OldestSdk, cancellationToken);
         return await DotNet.RunAsync(folder, cancellationToken, ConsumeArguments("build", project + ".csproj", ["--no-incremental"]));
+    }
+
+    /// <summary>Makes a folder with nothing of this repository in it, for the oldest .NET 10 SDK. Our packages come from this checkout, with <see cref="SharedVersion"/>.</summary>
+    public async Task<string> CreateEmptyFolderAsync(CancellationToken cancellationToken)
+    {
+        (await PackAsync("DragoAnt.Roslyn.Testing", cancellationToken)).EnsureSuccess();
+
+        var folder = Path.Combine(Root, "empty");
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "global.json"), OldestSdk, cancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(folder, "nuget.config"), $"""
+            <configuration>
+              <config>
+                <add key="globalPackagesFolder" value="{Packages}" />
+              </config>
+              <fallbackPackageFolders>
+                <add key="global" value="{GlobalPackagesFolder}" />
+              </fallbackPackageFolders>
+              <packageSources>
+                <clear />
+                <add key="local" value="{Feed}" />
+                <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+              </packageSources>
+              <packageSourceMapping>
+                <packageSource key="local">
+                  <package pattern="DragoAnt.*" />
+                </packageSource>
+                <packageSource key="nuget.org">
+                  <package pattern="*" />
+                </packageSource>
+              </packageSourceMapping>
+            </configuration>
+            """, cancellationToken);
+        return folder;
     }
 
     private Task<DotNetResult> PackAsync(string project, CancellationToken cancellationToken) =>
@@ -94,7 +130,7 @@ public sealed class ConsumerBuild : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    private static string RepositoryRoot { get; } = FindRepositoryRoot();
+    public static string RepositoryRoot { get; } = FindRepositoryRoot();
 
     private static string GlobalPackagesFolder { get; } =
         Environment.GetEnvironmentVariable("NUGET_PACKAGES") is { Length: > 0 } configured

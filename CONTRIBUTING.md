@@ -30,7 +30,7 @@ The stack:
 - `DragoAnt.Analyzers.Tests` — every rule with its fix, every C# block of its page, and the rule that `docs/write-a-rule.md` shows.
 - `DragoAnt.Roslyn.Testing.Tests` — the test package, checked with rules and generators that are wrong on purpose. The other test projects use the package too.
 - `DragoAnt.Roslyn.Shared.Sources.Tests` — unit tests of every helper, the rules every shared file follows (header, `#nullable enable`, `internal` types), and every C# block of the README and `docs/`. The helpers come from `DragoAnt.Roslyn.Shared.Sources.Host`, which compiles this checkout's sources through the package's own targets.
-- `DragoAnt.Roslyn.Shared.Sources.Consumer.Tests` — packs the package to a local feed in a temporary folder and builds the fixture under `Consumer/`: a code fix, an analyzer package carrying it, a generator package and an app that uses both. It checks the parts each role gets, the `.da.shared` links, that no package depends on the shared sources and that the app never restores them. It takes about a minute.
+- `DragoAnt.Roslyn.Shared.Sources.Consumer.Tests` — packs the package to a local feed in a temporary folder and builds the fixture under `Consumer/`: a code fix, an analyzer package carrying it, a generator package and an app that uses both. It checks the parts each role gets, the `.da.shared` links, that no package depends on the shared sources and that the app never restores them. It also follows `docs/write-a-rule.md` in an empty folder: it writes the files that the page names and runs its commands. It takes about two minutes.
 
 ## Shared sources
 
@@ -42,10 +42,10 @@ The stack:
 
 1. Look for one that exists, in the .NET SDK or a public package. A rule of our own needs a mistake that keeps coming back.
 2. Take the next `DA` id. Write the analyzer in `src/DragoAnt.Analyzers/` and the fix in `src/DragoAnt.CodeFixes/`; `CommentSaysWhyAnalyzer.cs` is the one to copy.
-3. The message says what is wrong and ends with `Fix:` and what to do. With an automatic fix, it names the `dotnet format` command too. Keep it under 300 characters.
+3. The message says what is wrong and ends with `Fix:` and what to do. With a code fix, it names the `dotnet format` command too. Keep it under 300 characters.
 4. Test what it reports, what it leaves alone, and the code after the fix.
 5. Add a page `docs/rules/<id>.md` with `## Reported`, `## Not reported` and `## Corner cases`. A test compiles every C# block of it and runs the rule: it must report the lines that end with `<- <id>`, and no others. Types that the blocks use stand in `RulePageTests.cs`.
-6. Add a line in `AnalyzerReleases.Unshipped.md`, and a row in the tables of `src/DragoAnt.Analyzers/package.readme.md`, `README.md` and `docs/rules-for-agents.md`.
+6. Add a line in `AnalyzerReleases.Unshipped.md`, and a row in the table of `src/DragoAnt.Analyzers/package.readme.md`.
 
 ## Pull requests
 

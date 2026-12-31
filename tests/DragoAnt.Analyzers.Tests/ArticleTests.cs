@@ -22,7 +22,7 @@ public sealed partial class ArticleTests
     }
 
     [Fact]
-    public async Task The_complete_rule_passes_its_test()
+    public async Task The_complete_rule_passes_its_test_and_has_the_limits_that_the_page_names()
     {
         var token = TestContext.Current.CancellationToken;
         var blocks = await BlocksAsync("write-a-rule.md");
@@ -37,9 +37,16 @@ public sealed partial class ArticleTests
         Assert.Empty(result.Diagnostics.Where(one => one.Severity == DiagnosticSeverity.Error));
 
         var test = Assembly.Load(built.ToArray()).GetTypes().SelectMany(type => type.GetMethods()).Single(method => method.IsDefined(typeof(InlineDataAttribute)));
-        foreach (var row in test.GetCustomAttributes<InlineDataAttribute>())
+        object?[][] limits =
+        [
+            ["const int Wait = 500; await Task.Delay(Wait);", 0],
+            ["await Task.Delay(5 * 100);", 0],
+            ["await Task.Delay(System.TimeSpan.FromSeconds(1));", 0],
+            ["for (var turn = 0; turn < 1; turn++) await Task.Delay(500);", 0],
+        ];
+        foreach (var row in test.GetCustomAttributes<InlineDataAttribute>().Select(row => row.Data).Concat(limits))
         {
-            await (Task)test.Invoke(Activator.CreateInstance(test.DeclaringType!), row.Data)!;
+            await (Task)test.Invoke(Activator.CreateInstance(test.DeclaringType!), row)!;
         }
     }
 

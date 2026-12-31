@@ -1,8 +1,8 @@
 # DragoAnt.Analyzers
 
-Rules for .NET code that people and coding agents write together. An agent forgets a written rule, but it reads every warning of the build. So each finding says what is wrong and what to do. Where no tool can know the answer, like the reason for something, there is no automatic fix.
+Rules for .NET code that people and coding agents write together. An agent repairs what it can see, so each finding says what is wrong and what to do. Where no tool can know the answer, like the reason for something, there is no code fix.
 
-Why a warning works better than a line in a text file, and how to write your own rule in an evening: [The agent reads every warning](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules-for-agents.md).
+What the rules did in an experiment with sixteen agents, what they did not do, and how to write your own in an evening: [An agent repairs what it can see](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules-for-agents.md).
 
 ## Install
 
@@ -21,10 +21,23 @@ It is a development dependency: nothing of it reaches the users of your package.
 | [DA0003](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0003.md) | A `catch` of every error logs it, throws it on, or says why it drops it | Warning | by hand |
 | [DA0004](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0004.md) | A result that can say "failed", like `IdentityResult`, is looked at | Warning | by hand |
 | [DA0005](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0005.md) | An exception has a message that says what went wrong | Warning | by hand |
-| [DA0006](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0006.md) | Who sorts text says how, so that the order is the same on every computer | Warning | passes `StringComparer.Ordinal` |
-| [DA0007](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0007.md) | A number or a date becomes text in a language somebody chose | Warning | by hand |
+| [DA0006](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0006.md) | Sorting text names a comparer, so that nobody gets another order by accident | Warning | passes `StringComparer.Ordinal` |
+| [DA0007](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0007.md) | A number or a date is formatted with a named culture | Warning | by hand |
 
-For DA0001 and DA0006, a person or an agent runs the fix for all findings at once with `dotnet format analyzers --diagnostics DA0006 --severity warn`; read the diff before you commit. For the other rules the same command prints `Unable to fix` and still ends with 0, so build again to see what is left.
+A warning does not fail the build. When you trust a rule, make it an error in an `.editorconfig`:
+
+```ini
+[*.cs]
+dotnet_diagnostic.DA0007.severity = error
+```
+
+For DA0001 and DA0006, a person or an agent runs the code fix for all findings at once, next to the project or solution, or with a relative path to it:
+
+```sh
+dotnet format analyzers --diagnostics DA0006 --severity warn
+```
+
+On Windows, a full path with `/` finds nothing and exits with code 0. For the other rules the command prints `Unable to fix` and exits with code 0 too, so build again to see what is left. DA0006 passes `StringComparer.Ordinal`. DA0001 deletes, also a real reason without the prefix: read the diff before you commit.
 
 ```csharp
 // Take five items                                          <- DA0001
@@ -67,7 +80,7 @@ The first build can report hundreds. Make DA0001 a suggestion for the start, the
 dotnet format analyzers src/App --diagnostics DA0001 --severity info
 ```
 
-`--severity info` includes suggestions; `warn` would skip them. Read the diff before you commit: a comment with a real reason and without the prefix goes too.
+`--severity info` includes suggestions. `warn`, as in the message of the rule, would skip them and exit with code 0.
 
 The package is also a small example of an analyzer built on [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources).
 
