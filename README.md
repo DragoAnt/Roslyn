@@ -51,7 +51,7 @@ Add it to the analyzer, generator or code-fix project, keep `PrivateAssets="all"
 
 | What | Needed |
 | --- | --- |
-| Your component | targets `netstandard2.0` |
+| Your component | targets `netstandard2.0`, with C# 12 or later; the package sets it when you do not (1.1.0: set `<LangVersion>latest</LangVersion>`) |
 | The .NET SDK that builds with your component | 10 or later: the helpers are built against Roslyn 5.0 |
 
 ## Quick start

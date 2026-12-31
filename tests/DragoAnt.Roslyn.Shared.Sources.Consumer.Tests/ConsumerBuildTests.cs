@@ -128,6 +128,15 @@ public sealed class ConsumerBuildTests(ConsumerBuild build) : IClassFixture<Cons
         result.EnsureSuccess().Output.Should().Contain("warning DARS001").And.Contain("'Generatorz'");
     }
 
+    [Fact]
+    public async Task ATooOldLanguageVersion_IsAnErrorWithItsFix()
+    {
+        // WHY: the other builds here set no LangVersion, so they prove that the package does it for netstandard2.0.
+        var result = await build.Consume(TestContext.Current.CancellationToken, "build", "Contoso.Rules.Analyzers", "-p:LangVersion=10.0", "--no-restore");
+
+        result.Output.Should().Contain("error DARS003").And.Contain("Fix: Set <LangVersion>latest</LangVersion>");
+    }
+
     private async Task<List<SharedItem>> SharedCompileItems(string project)
     {
         var result = (await build.Consume(TestContext.Current.CancellationToken, "msbuild", project, "-getItem:Compile")).EnsureSuccess();
