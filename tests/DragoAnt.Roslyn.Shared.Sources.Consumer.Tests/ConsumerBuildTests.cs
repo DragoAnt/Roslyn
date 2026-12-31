@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace DragoAnt.Roslyn.Shared.Consumer.Tests;
 
-public sealed class ConsumerBuildTests(ConsumerBuild build) : IClassFixture<ConsumerBuild>
+public sealed class ConsumerBuildTests(ConsumerBuild build)
 {
     private const string SharedPackageId = "DragoAnt.Roslyn.Shared.Sources";
 

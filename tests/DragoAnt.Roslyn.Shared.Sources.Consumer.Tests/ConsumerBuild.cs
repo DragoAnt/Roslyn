@@ -1,5 +1,7 @@
 using System.Globalization;
 
+[assembly: AssemblyFixture(typeof(DragoAnt.Roslyn.Shared.Consumer.Tests.ConsumerBuild))]
+
 namespace DragoAnt.Roslyn.Shared.Consumer.Tests;
 
 /// <summary>
@@ -45,6 +47,7 @@ public sealed class ConsumerBuild : IAsyncLifetime
         CodeFixBuild = (await Consume(cancellationToken, "build", "Contoso.Rules.CodeFixes")).EnsureSuccess();
         AnalyzerPack = (await Consume(cancellationToken, "pack", "Contoso.Rules.Analyzers")).EnsureSuccess();
         GeneratorPack = (await Consume(cancellationToken, "pack", "Contoso.Rules.Generators")).EnsureSuccess();
+        (await Consume(cancellationToken, "pack", "Contoso.Inventory")).EnsureSuccess();
         AppBuild = (await Consume(cancellationToken, "build", "Contoso.App")).EnsureSuccess();
     }
 

@@ -1,7 +1,7 @@
 <Project>
 
   <!-- Compiles the shared helpers into the referencing analyzer, source generator or code fix as internal types.
-       DragoAntRoslynSharedParts picks the folders (Common is always in): Generators, CodeFixes.
+       DragoAntRoslynSharedParts picks the folders (Common is always in): Generators, CodeFixes, Collecting, Polyfills.
        DragoAntRoslynSharedSourceRoot points at another copy of the sources, e.g. a local checkout.
        Both are read in item conditions, so they may be set anywhere, Directory.Build.targets included. -->
   <PropertyGroup>
@@ -24,6 +24,16 @@
              Link=".da.shared/CodeFixes/%(RecursiveDir)%(Filename)%(Extension)"
              Visible="true"
              DragoAntRoslynSharedPart="CodeFixes" />
+    <Compile Include="$([MSBuild]::EnsureTrailingSlash('$(DragoAntRoslynSharedSourceRoot)'))Collecting/**/*.cs"
+             Condition="$([System.String]::Copy(';$(DragoAntRoslynSharedParts);').Replace(' ','').ToLowerInvariant().Contains(';collecting;'))"
+             Link=".da.shared/Collecting/%(RecursiveDir)%(Filename)%(Extension)"
+             Visible="true"
+             DragoAntRoslynSharedPart="Collecting" />
+    <Compile Include="$([MSBuild]::EnsureTrailingSlash('$(DragoAntRoslynSharedSourceRoot)'))Polyfills/**/*.cs"
+             Condition="$([System.String]::Copy(';$(DragoAntRoslynSharedParts);').Replace(' ','').ToLowerInvariant().Contains(';polyfills;'))"
+             Link=".da.shared/Polyfills/%(RecursiveDir)%(Filename)%(Extension)"
+             Visible="true"
+             DragoAntRoslynSharedPart="Polyfills" />
     <_DragoAntRoslynSharedRequestedPart Include="$(DragoAntRoslynSharedParts)" />
   </ItemGroup>
 
@@ -34,11 +44,26 @@
       <_DragoAntRoslynSharedRoot>$([MSBuild]::EnsureTrailingSlash('$(DragoAntRoslynSharedSourceRoot)'))</_DragoAntRoslynSharedRoot>
     </PropertyGroup>
     <Warning Code="DARS001"
-             Condition="'%(_DragoAntRoslynSharedRequestedPart.Identity)'!='' and '%(_DragoAntRoslynSharedRequestedPart.Identity)'!='Common' and '%(_DragoAntRoslynSharedRequestedPart.Identity)'!='Generators' and '%(_DragoAntRoslynSharedRequestedPart.Identity)'!='CodeFixes'"
-             Text="DragoAntRoslynSharedParts names an unknown part '%(_DragoAntRoslynSharedRequestedPart.Identity)'. Known parts: Common, Generators, CodeFixes." />
+             Condition="'%(_DragoAntRoslynSharedRequestedPart.Identity)'!='' and '%(_DragoAntRoslynSharedRequestedPart.Identity)'!='Common' and '%(_DragoAntRoslynSharedRequestedPart.Identity)'!='Generators' and '%(_DragoAntRoslynSharedRequestedPart.Identity)'!='CodeFixes' and '%(_DragoAntRoslynSharedRequestedPart.Identity)'!='Collecting' and '%(_DragoAntRoslynSharedRequestedPart.Identity)'!='Polyfills'"
+             Text="DragoAntRoslynSharedParts names an unknown part '%(_DragoAntRoslynSharedRequestedPart.Identity)'. Known parts: Common, Generators, CodeFixes, Collecting, Polyfills." />
     <Warning Code="DARS002"
              Condition="!Exists('$(_DragoAntRoslynSharedRoot)Common')"
              Text="DragoAntRoslynSharedSourceRoot '$(DragoAntRoslynSharedSourceRoot)' has no Common folder, so no shared helper is compiled." />
+  </Target>
+
+  <!-- DragoAntRoslynPackPackageMap puts AnalyzerPackageMap.targets into the build folder of the package of this project. -->
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_DragoAntRoslynPackPackageMap</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <Target Name="_DragoAntRoslynPackPackageMap" Condition="'$(DragoAntRoslynPackPackageMap)'=='true'">
+    <!-- Pack asks each framework of the project. One of them gives the file. -->
+    <PropertyGroup>
+      <_DragoAntRoslynFirstFramework>$(TargetFrameworks.Split(';')[0].Trim())</_DragoAntRoslynFirstFramework>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_DragoAntRoslynFirstFramework)'=='' or '$(_DragoAntRoslynFirstFramework)'=='$(TargetFramework)'">
+      <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)AnalyzerPackageMap.targets" PackagePath="build/" />
+    </ItemGroup>
   </Target>
 
 </Project>

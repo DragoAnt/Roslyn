@@ -24,7 +24,7 @@ public sealed partial class DocSnippetTests
         """;
 
     [Theory]
-    [InlineData("docs/testing.md", 2)]
+    [InlineData("docs/testing.md", 4)]
     [InlineData("src/DragoAnt.Roslyn.Testing/package.readme.md", 3)]
     public void Every_example_compiles(string document, int examples)
     {

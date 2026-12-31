@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsCodeAnalyzer>true</IsCodeAnalyzer>
+    <ContosoCollects>true</ContosoCollects>
+    <DragoAntRoslynPackPackageMap>true</DragoAntRoslynPackPackageMap>
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="Contoso.Inventory.targets" Pack="true" PackagePath="build/" />
+  </ItemGroup>
+</Project>

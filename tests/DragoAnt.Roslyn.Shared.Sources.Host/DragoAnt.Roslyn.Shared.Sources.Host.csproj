@@ -10,7 +10,7 @@
     <IsPackable>false</IsPackable>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsRoslynComponent>true</IsRoslynComponent>
-    <DragoAntRoslynSharedParts>Common;Generators;CodeFixes</DragoAntRoslynSharedParts>
+    <DragoAntRoslynSharedParts>Common;Generators;CodeFixes;Collecting;Polyfills</DragoAntRoslynSharedParts>
   </PropertyGroup>
 
   <ItemGroup>

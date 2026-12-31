@@ -1,0 +1,11 @@
+<Project>
+  <Import Project="AnalyzerPackageMap.targets" />
+  <PropertyGroup>
+    <AnalyzerPackageMap Condition="'$(AnalyzerPackageMap)'==''">true</AnalyzerPackageMap>
+    <ContosoInventoryFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'inventory.json'))</ContosoInventoryFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="MSBuildProjectDirectory;ContosoInventoryFile" />
+    <CustomAdditionalCompileOutputs Include="$(ContosoInventoryFile)" />
+  </ItemGroup>
+</Project>

@@ -102,3 +102,63 @@ public class StrongerEdit
 | `AllowErrorDiagnostics` | the generator may report an error, for a test of that error; the code must still compile |
 
 The return value is the result of the second run, for a look at the generated sources.
+
+## Analyzers that collect data
+
+`AnalyzerRun` runs an analyzer with what a build gives it: MSBuild properties, additional files, and the finished assemblies of other projects. It is for an analyzer that [writes down what it sees](./collecting.md), where the test looks at the properties of a diagnostic and not at its place:
+
+```csharp
+public class MyAnalyzerCollects
+{
+    private static readonly TestProject Goods = new("Northwind.Goods")
+    {
+        Files = { ["Goods.cs"] = "public class Goods { public void Pack() { } }" },
+    };
+
+    [Fact]
+    public async Task It_writes_down_the_call()
+    {
+        var shop = new TestProject("Northwind.Shop")
+        {
+            Files = { ["/repo/src/Shop.cs"] = "class Shop { void Sell(Goods goods) => goods.Pack(); }" },
+            Projects = { Goods },
+        };
+        var run = new AnalyzerRun(new MyAnalyzer())
+        {
+            BuildProperties = { ["PackageId"] = "Northwind.Shop" },
+            AdditionalFiles = { ["analyzer-packages.tsv"] = "Northwind.Goods\tNorthwind.Goods\t1.2.0" },
+        };
+
+        var found = await run.RunAsync(shop);
+
+        Assert.Equal("1.2.0", Assert.Single(found).Properties["version"]);
+    }
+}
+```
+
+- A project is compiled once, so keep one that many tests use in a static field. Code that doesn't compile fails the test, and so does an exception of the analyzer.
+- `EditorConfig` holds the settings of an `.editorconfig` for every file. `TestProject.Options` are the options of the compiler, such as warnings as errors, and `TestProject.References` the other assemblies; without it, those of the running test.
+
+## Packages with MSBuild files
+
+A `.props` or `.targets` file is tested only by a real build. `BuildFolder` makes a folder for it that gets nothing from the folders above, runs `dotnet` there without the state of the running test, and deletes the folder at the end:
+
+```csharp
+public class MyTargets
+{
+    [Fact]
+    public async Task The_build_writes_the_file()
+    {
+        using var folder = new BuildFolder();
+        folder.Write("Directory.Build.targets", $"""<Project><Import Project="{Path.GetFullPath("My.targets")}" /></Project>""");
+        folder.Write("Shop.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>""");
+        folder.Write("Shop.cs", "class Shop;");
+
+        await folder.DotNetAsync(["build", "-p:Collect=true"]);
+
+        Assert.NotNull(folder.Read("obj/calls.json"));
+    }
+}
+```
+
+`DotNetAsync` returns the output, and throws with the output when the exit code is not zero. A command that runs longer than `Timeout`, five minutes without it, is stopped.

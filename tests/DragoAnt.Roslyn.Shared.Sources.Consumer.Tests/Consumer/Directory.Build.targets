@@ -17,6 +17,7 @@
     <DragoAntRoslynSharedParts>Common</DragoAntRoslynSharedParts>
     <DragoAntRoslynSharedParts Condition="'$(IsSourceGenerator)'=='true'">Common;Generators</DragoAntRoslynSharedParts>
     <DragoAntRoslynSharedParts Condition="'$(IsCodeFixer)'=='true'">Common;CodeFixes</DragoAntRoslynSharedParts>
+    <DragoAntRoslynSharedParts Condition="'$(ContosoCollects)'=='true'">Common;Collecting;Polyfills</DragoAntRoslynSharedParts>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(IsCodeFixer)'=='true'">
@@ -33,7 +34,7 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.0.0" PrivateAssets="all" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(IsCodeAnalyzer)'=='true'">
+  <ItemGroup Condition="'$(IsCodeAnalyzer)'=='true' and '$(ContosoCollects)'!='true'">
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md;AnalyzerReleases.Unshipped.md" />
   </ItemGroup>
 

@@ -1,0 +1,23 @@
+<Project>
+
+  <!-- Tells an analyzer which package or project each assembly came from; PackageMap reads it. A package carries this file in its build folder, imports it
+       from its own targets and sets AnalyzerPackageMap to true, there or in a target that runs before WriteAnalyzerPackageMap. Without it nothing happens.
+       Several packages of one build may import their own copy: the last one works for all of them. -->
+  <Target Name="WriteAnalyzerPackageMap" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_AnalyzerPackageMapFile>$(IntermediateOutputPath)analyzer-packages.tsv</_AnalyzerPackageMapFile>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(AnalyzerPackageMap)'=='true'">
+      <_AnalyzerPackageMapLine Include="@(ReferencePath->HasMetadata('NuGetPackageId')->'%(Filename)&#9;%(NuGetPackageId)&#9;%(NuGetPackageVersion)')" />
+      <_AnalyzerPackageMapProject Include="@(ReferencePath->WithMetadataValue('ReferenceSourceTarget', 'ProjectReference'))" />
+      <_AnalyzerPackageMapProject Project="$([System.IO.Path]::GetFileNameWithoutExtension('%(MSBuildSourceProjectFile)'))" />
+      <_AnalyzerPackageMapLine Include="@(_AnalyzerPackageMapProject->'%(Filename)&#9;%(Project)')" />
+    </ItemGroup>
+    <WriteLinesToFile Condition="'$(AnalyzerPackageMap)'=='true'" File="$(_AnalyzerPackageMapFile)" Lines="@(_AnalyzerPackageMapLine)" Overwrite="true" WriteOnlyWhenDifferent="true" ContinueOnError="true" />
+    <ItemGroup Condition="'$(AnalyzerPackageMap)'=='true' and Exists('$(_AnalyzerPackageMapFile)')">
+      <AdditionalFiles Include="$(_AnalyzerPackageMapFile)" Visible="false" />
+      <FileWrites Include="$(_AnalyzerPackageMapFile)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

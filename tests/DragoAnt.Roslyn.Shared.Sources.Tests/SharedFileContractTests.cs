@@ -20,12 +20,8 @@ public sealed class SharedFileContractTests
     {
         var files = RepositoryPaths.SharedSourceFiles().Select(Relative).ToList();
 
-        files.Should().Contain(f => f.StartsWith("Common/", StringComparison.Ordinal))
-            .And.Contain(f => f.StartsWith("Generators/", StringComparison.Ordinal))
-            .And.Contain(f => f.StartsWith("CodeFixes/", StringComparison.Ordinal))
-            .And.OnlyContain(f => f.StartsWith("Common/", StringComparison.Ordinal)
-                                  || f.StartsWith("Generators/", StringComparison.Ordinal)
-                                  || f.StartsWith("CodeFixes/", StringComparison.Ordinal));
+        files.Select(f => f[..f.IndexOf('/', StringComparison.Ordinal)]).Distinct()
+            .Should().BeEquivalentTo("Common", "Generators", "CodeFixes", "Collecting", "Polyfills");
     }
 
     [Theory]
@@ -49,7 +45,8 @@ public sealed class SharedFileContractTests
 
         types.Should().NotBeEmpty();
         types.Should().OnlyContain(t => t.Modifiers.Any(SyntaxKind.InternalKeyword));
-        root.Members.OfType<BaseNamespaceDeclarationSyntax>().Single().Name.ToString().Should().Be("DragoAnt.Roslyn.Shared");
+        root.Members.OfType<BaseNamespaceDeclarationSyntax>().Single().Name.ToString()
+            .Should().Be(file.StartsWith("Polyfills/", StringComparison.Ordinal) ? "System.Runtime.CompilerServices" : "DragoAnt.Roslyn.Shared");
     }
 
     [Fact]

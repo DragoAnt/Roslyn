@@ -84,6 +84,10 @@ public class MyGeneratorTests
 
 It also fails when a step keeps a symbol, a syntax node or a compilation, when the generator reports an error, when the generated code doesn't compile, and when a named step never ran.
 
+## Analyzers that collect data, and MSBuild files
+
+`AnalyzerRun` runs an analyzer over projects in memory, with build properties and additional files, and returns its diagnostics with their properties. `BuildFolder` runs a real `dotnet build` in a clean folder, for a package with `.props` or `.targets`. [Examples](https://github.com/DragoAnt/Roslyn/blob/main/docs/testing.md#analyzers-that-collect-data).
+
 All options: [docs/testing.md](https://github.com/DragoAnt/Roslyn/blob/main/docs/testing.md).
 
 Licensed under the MIT license.
