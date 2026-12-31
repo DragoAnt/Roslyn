@@ -14,8 +14,10 @@ Source-only helpers for Roslyn analyzers, source generators and code fixes: each
 | Package | For |
 | --- | --- |
 | [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources) | who writes an analyzer, a source generator or a code fix: this page |
-| [DragoAnt.Analyzers](./src/DragoAnt.Analyzers/package.readme.md) | every .NET repository: rules for code that people and coding agents write together. It is built on the first package, so it is the example too. First rule: [a comment says why](./docs/rules/DA0001.md) |
+| [DragoAnt.Analyzers](./src/DragoAnt.Analyzers/package.readme.md) | every .NET repository: seven rules for code that people and coding agents write together. It is built on the first package, so it is the example too |
 | [DragoAnt.Roslyn.Testing](./src/DragoAnt.Roslyn.Testing/package.readme.md) | who tests an analyzer, a fix or a generator: runs it over real and over broken code and checks what must always hold ([testing](./docs/testing.md)) |
+
+**A lint for your coding agent?** We gave sixteen agents the same task, half of them with our rules in the build. Which mistakes did the rules stop, which not, and how do you write such a rule in an evening? [An agent repairs what it can see](./docs/rules-for-agents.md)
 
 ## Overview
 
@@ -51,7 +53,7 @@ Add it to the analyzer, generator or code-fix project, keep `PrivateAssets="all"
 
 | What | Needed |
 | --- | --- |
-| Your component | targets `netstandard2.0` |
+| Your component | targets `netstandard2.0`, with C# 12 or later; the package sets it when you do not (1.1.0: set `<LangVersion>latest</LangVersion>`) |
 | The .NET SDK that builds with your component | 10 or later: the helpers are built against Roslyn 5.0 |
 
 ## Quick start

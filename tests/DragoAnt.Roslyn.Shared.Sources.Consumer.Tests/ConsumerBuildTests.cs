@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 
 namespace DragoAnt.Roslyn.Shared.Consumer.Tests;
 
-public sealed class ConsumerBuildTests(ConsumerBuild build) : IClassFixture<ConsumerBuild>
+[Collection(nameof(ConsumerBuild))]
+public sealed class ConsumerBuildTests(ConsumerBuild build)
 {
     private const string SharedPackageId = "DragoAnt.Roslyn.Shared.Sources";
 
@@ -109,6 +110,17 @@ public sealed class ConsumerBuildTests(ConsumerBuild build) : IClassFixture<Cons
         result.Output.Should().MatchRegex(@"Cart\.cs\(5,5\): warning DA0001").And.NotContain("CS9057");
     }
 
+    // WHY: the .NET SDK does not hand InvariantGlobalization to the compiler for netstandard2.0, only a file in our package does.
+    [Theory]
+    [InlineData("false", true)]
+    [InlineData("true", false)]
+    public async Task DragoAntAnalyzers_SeeInvariantGlobalization_InNetStandard(string isInvariant, bool isReported)
+    {
+        var result = await build.Consume(TestContext.Current.CancellationToken, "build", "Contoso.Order", "--no-incremental", "-p:InvariantGlobalization=" + isInvariant);
+
+        Regex.IsMatch(result.EnsureSuccess().Output, @"Names\.cs\(7,\d+\): warning DA0006").Should().Be(isReported, result.Output);
+    }
+
     [Fact]
     public void TheHeader_KeepsTheConsumersOwnRules_OffTheSharedFiles()
     {
@@ -126,6 +138,15 @@ public sealed class ConsumerBuildTests(ConsumerBuild build) : IClassFixture<Cons
         var result = await build.Consume(TestContext.Current.CancellationToken, "build", "Contoso.Rules.Analyzers", "-p:DragoAntRoslynSharedParts=Generatorz", "--no-restore");
 
         result.EnsureSuccess().Output.Should().Contain("warning DARS001").And.Contain("'Generatorz'");
+    }
+
+    [Fact]
+    public async Task ATooOldLanguageVersion_IsAnErrorWithItsFix()
+    {
+        // WHY: the other builds here set no LangVersion, so they prove that the package does it for netstandard2.0.
+        var result = await build.Consume(TestContext.Current.CancellationToken, "build", "Contoso.Rules.Analyzers", "-p:LangVersion=10.0", "--no-restore");
+
+        result.Output.Should().Contain("error DARS003").And.Contain("Fix: Set <LangVersion>latest</LangVersion>");
     }
 
     private async Task<List<SharedItem>> SharedCompileItems(string project)

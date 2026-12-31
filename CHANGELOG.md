@@ -4,16 +4,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-31
 
 ### Added
 
 - **A third package, DragoAnt.Roslyn.Testing**, for tests that need no example ([testing](https://github.com/DragoAnt/Roslyn/blob/main/docs/testing.md)). `RuleHunt` runs a rule and its fix over real and over broken code and shows the smallest code that fails. `GeneratorCheck` checks that a generator caches, holds no symbols and produces code that compiles.
-- **Four rules in DragoAnt.Analyzers**, all warnings without an automatic fix:
+- **Six rules in DragoAnt.Analyzers**, all warnings; only DA0006 has a code fix:
   - [DA0002](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0002.md): a risky warning that is switched off in the code says why; `DA0002.more_ids` names more warnings.
   - [DA0003](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0003.md): a `catch` of every error logs it, throws it on, or says why it drops it.
   - [DA0004](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0004.md): a result that can say "failed" is looked at; `DA0004.result_types` names your own result types. Test projects are left alone.
   - [DA0005](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0005.md): an exception has a message that says what went wrong.
+  - [DA0006](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0006.md): sorting text names a comparer; the fix passes `StringComparer.Ordinal`. Checked-in generated files are looked at too.
+  - [DA0007](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0007.md): a number, a date, an `object` or a `T` is formatted with a named culture.
+
+  Both are silent in a project with `InvariantGlobalization`; the package has a `.props` file that tells them so for `netstandard2.0` too. Where CA1305 or CA1310 is on, a place can have two findings.
+- **An article, [An agent repairs what it can see](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules-for-agents.md)**: what the rules did and did not do in an [experiment](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules-for-agents-experiment.md) with sixteen agents, how to write a rule of your own ([complete code](https://github.com/DragoAnt/Roslyn/blob/main/docs/write-a-rule.md)), and how an agent runs a code fix from the command line. The pages of the rules show corner cases, and a test runs each rule over its page.
+
+### Changed
+
+- The message of DA0001 names the command that deletes every such comment, and puts the reason before the deletion. The message of DA0006 names its command too, where the fix can work.
+
+### Fixed
+
+- **DragoAnt.Roslyn.Shared.Sources compiles in a new `netstandard2.0` project.** The sources need C# 12, and such a project has C# 7.3, so it stopped with `CS8370`. The package sets `LangVersion` to `latest` when nothing else does, and a version below 12 is the error `DARS003`, with its fix.
 
 ## [1.1.0] - 2026-12-30
 

@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- The sources need C# 12, and netstandard2.0 has C# 7.3 by default. What the project or a Directory.Build.props sets wins. -->
+  <PropertyGroup>
+    <LangVersion Condition="'$(LangVersion)'==''">latest</LangVersion>
+  </PropertyGroup>
+
+</Project>
