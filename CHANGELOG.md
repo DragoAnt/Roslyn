@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The message of DA0001 names the command that deletes every such comment, and puts the reason before the deletion. The message of DA0006 names its command too, where the fix can work.
 
+### Fixed
+
+- **DragoAnt.Roslyn.Shared.Sources compiles in a new `netstandard2.0` project.** The sources need C# 12, and such a project has C# 7.3, so it stopped with `CS8370`. The package sets `LangVersion` to `latest` when nothing else does, and a version below 12 is the error `DARS003`, with its fix.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added

@@ -28,6 +28,8 @@ The property may be set anywhere in the project's evaluation — the csproj, `Di
 
 The project must reference [Microsoft.CodeAnalysis.CSharp](https://www.nuget.org/packages/Microsoft.CodeAnalysis.CSharp) 5.0.0 or later and may target `netstandard2.0`.
 
+**C# 12.** The sources use it, and a `netstandard2.0` project has C# 7.3 unless somebody says otherwise. The package sets `LangVersion` to `latest` when nothing else does. A lower version in your project or `Directory.Build.props` stops the build with `DARS003`; before 1.2.0 it was `CS8370`, and you had to set `<LangVersion>latest</LangVersion>` yourself.
+
 ## What you see in the IDE
 
 The files are linked under `.da.shared/<Part>/` in Solution Explorer. They live in the NuGet package cache, shared by every project on the machine that uses the same version, so the first line of each file says not to edit it.
