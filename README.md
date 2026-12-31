@@ -17,6 +17,16 @@ Source-only helpers for Roslyn analyzers, source generators and code fixes: each
 | [DragoAnt.Analyzers](./src/DragoAnt.Analyzers/package.readme.md) | every .NET repository: rules for code that people and coding agents write together. It is built on the first package, so it is the example too. First rule: [a comment says why](./docs/rules/DA0001.md) |
 | [DragoAnt.Roslyn.Testing](./src/DragoAnt.Roslyn.Testing/package.readme.md) | who tests an analyzer, a fix or a generator: runs it over real and over broken code and checks what must always hold ([testing](./docs/testing.md)) |
 
+**A lint for your coding agent?** An agent forgets the rule in your text file, but it reads every warning of the build. Which of its mistakes can a warning catch, what should the message say, and how do you write such a rule in an evening? [The agent reads every warning](./docs/rules-for-agents.md)
+
+| Rule | What it asks for |
+| --- | --- |
+| [`DA0001`](./docs/rules/DA0001.md) | A comment gives a reason, or it goes. |
+| [`DA0002`](./docs/rules/DA0002.md) | A risky warning that is switched off in the code says why. |
+| [`DA0003`](./docs/rules/DA0003.md) | A `catch` of every error leaves a trace, or says why not. |
+| [`DA0004`](./docs/rules/DA0004.md) | A result that can say "failed" is looked at. |
+| [`DA0005`](./docs/rules/DA0005.md) | An exception says what went wrong. |
+
 ## Overview
 
 [DragoAnt.Roslyn.Shared.Sources](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources) is a [development dependency](https://learn.microsoft.com/nuget/reference/nuspec#developmentdependency) with no `lib/` folder. Its `build/` targets add `.cs` files to the referencing project, which compiles them as `internal` types in the `DragoAnt.Roslyn.Shared` namespace. They show up in Solution Explorer under `.da.shared/<Part>/`.

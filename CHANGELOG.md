@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - [DA0003](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0003.md): a `catch` of every error logs it, throws it on, or says why it drops it.
   - [DA0004](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0004.md): a result that can say "failed" is looked at; `DA0004.result_types` names your own result types. Test projects are left alone.
   - [DA0005](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0005.md): an exception has a message that says what went wrong.
+- **An article, [The agent reads every warning](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules-for-agents.md)**: which mistakes of a coding agent a warning can catch, and how to write a rule of your own. The pages of the rules show corner cases, and a test runs each rule over its page.
 
 ## [1.1.0] - 2026-12-30
 

@@ -2,6 +2,8 @@
 
 Rules for .NET code that people and coding agents write together. An agent forgets a written rule, but it reads every warning of the build. So each finding says what is wrong and what to do. Where no tool can know the answer, like the reason for something, there is no automatic fix.
 
+Why a warning works better than a line in a text file, and how to write your own rule in an evening: [The agent reads every warning](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules-for-agents.md).
+
 ## Install
 
 ```sh
