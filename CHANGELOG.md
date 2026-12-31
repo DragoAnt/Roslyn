@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - [DA0006](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0006.md): who sorts text says how; the fix passes `StringComparer.Ordinal`. Checked-in generated files are looked at too.
   - [DA0007](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0007.md): a number, a date, an `object` or a `T` becomes text in a language somebody chose.
 
-  Both are silent in a project with `InvariantGlobalization`, and do not repeat what CA1305 and CA1310 report.
+  Both are silent in a project with `InvariantGlobalization`; the package has a `.props` file that tells them so for `netstandard2.0` too. Where CA1305 or CA1310 is on, a place can have two findings.
 
 ## [1.1.0] - 2026-12-30
 

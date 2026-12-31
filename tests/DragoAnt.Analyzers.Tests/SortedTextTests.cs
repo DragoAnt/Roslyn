@@ -1,4 +1,6 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -44,6 +46,32 @@ public sealed class SortedTextTests
     [InlineData("_ = string.{|DA0006:Compare(null, \"b\")|};", "_ = string.Compare(null, \"b\", StringComparison.Ordinal);")]
     [InlineData("_ = \"a\".{|DA0006:CompareTo(\"b\")|};", "_ = string.Compare(\"a\", \"b\", StringComparison.Ordinal);")]
     [InlineData("list.Sort((a, b) => a.{|DA0006:CompareTo(b)|});", "list.Sort((a, b) => string.Compare(a, b, StringComparison.Ordinal));")]
+    [InlineData("Enumerable.{|DA0006:OrderBy(keySelector: n => n, source: names)|};", "Enumerable.OrderBy(keySelector: n => n, source: names, comparer: StringComparer.Ordinal);")]
+    [InlineData("_ = string.{|DA0006:Compare(strB: \"a\", strA: \"b\")|};", "_ = string.Compare(strB: \"a\", strA: \"b\", comparisonType: StringComparison.Ordinal);")]
+    [InlineData("names.{|DA0006:OrderBy(n => n, null!)|};", "names.OrderBy(n => n, StringComparer.Ordinal);")]
+    [InlineData("names.{|DA0006:OrderBy(n => n, (null))|};", "names.OrderBy(n => n, StringComparer.Ordinal);")]
+    [InlineData("names.{|DA0006:OrderBy(comparer: null, keySelector: n => n)|};", "names.OrderBy(comparer: StringComparer.Ordinal, keySelector: n => n);")]
+    [InlineData("list.{|DA0006:Sort((IComparer<string>?)null)|};", "list.Sort(StringComparer.Ordinal);")]
+    [InlineData("list.{|DA0006:Sort(comparer: (null))|};", "list.Sort(comparer: StringComparer.Ordinal);")]
+    [InlineData("ImmutableSortedSet.{|DA0006:CreateBuilder<string>(null!)|};", "ImmutableSortedSet.CreateBuilder<string>(StringComparer.Ordinal);")]
+    [InlineData("ImmutableSortedSet.{|DA0006:CreateRange(items: names)|};", "ImmutableSortedSet.CreateRange(StringComparer.Ordinal, items: names);")]
+    [InlineData("_ = {|DA0006:new SortedSet<string>((IComparer<string>?)null)|};", "_ = new SortedSet<string>(StringComparer.Ordinal);")]
+    [InlineData("_ = {|DA0006:new SortedSet<string>(names, null)|};", "_ = new SortedSet<string>(names, StringComparer.Ordinal);")]
+    [InlineData("items.{|DA0006:ToImmutableSortedDictionary(i => i.Name, i => i.Id, null, null)|};", "items.ToImmutableSortedDictionary(i => i.Name, i => i.Id, StringComparer.Ordinal, null);")]
+    [InlineData("items.{|DA0006:ToImmutableSortedDictionary(elementSelector: i => i.Id, keySelector: i => i.Name)|};", "items.ToImmutableSortedDictionary(elementSelector: i => i.Id, keySelector: i => i.Name, keyComparer: StringComparer.Ordinal);")]
+    [InlineData("_ = \"a\".{|DA0006:CompareTo( /* the newer one */ \"b\")|};", "_ = string.Compare(\"a\", /* the newer one */ \"b\", StringComparison.Ordinal);")]
+    [InlineData("_ = \"a\" /* the older one */ .{|DA0006:CompareTo(\"b\" /* last */)|};", "_ = string.Compare(\"a\" /* the older one */ , \"b\", StringComparison.Ordinal /* last */);")]
+    [InlineData("_ = \"a\" // the older one\n    .{|DA0006:CompareTo(\n        // why b\n        \"b\")|};", "_ = string.Compare(\"a\" // the older one\n    ,\n        // why b\n        \"b\", StringComparison.Ordinal);")]
+    [InlineData("_ = \"a\"\n    .{|DA0006:CompareTo(\"b\")|};", "_ = string.Compare(\"a\", \"b\", StringComparison.Ordinal);")]
+    [InlineData("ImmutableSortedSet.{|DA0006:Create( // both\n    \"b\", \"a\")|};", "ImmutableSortedSet.Create(StringComparer.Ordinal, // both\n    \"b\", \"a\");")]
+    [InlineData("_ = string.{|DA0006:Compare(\"a\", \"b\".Substring(string.{|DA0006:Compare(\"b\", \"a\")|}))|};", "_ = string.Compare(\"a\", \"b\".Substring(string.Compare(\"b\", \"a\", StringComparison.Ordinal)), StringComparison.Ordinal);")]
+    [InlineData("_ = \"a\".{|DA0006:CompareTo(\"b\")|}.ToString().{|DA0006:CompareTo(\"c\")|};", "_ = string.Compare(string.Compare(\"a\", \"b\", StringComparison.Ordinal).ToString(), \"c\", StringComparison.Ordinal);")]
+    [InlineData("items.{|DA0006:OrderBy(i => i.Tags.{|DA0006:OrderBy(t => t)|}.First())|}.{|DA0006:ThenBy(i => i.Name)|};", "items.OrderBy(i => i.Tags.OrderBy(t => t, StringComparer.Ordinal).First(), StringComparer.Ordinal).ThenBy(i => i.Name, StringComparer.Ordinal);")]
+    [InlineData("_ = string.{|DA0006:Compare(\"a\", \"b\", false)|};", "_ = string.Compare(\"a\", \"b\", StringComparison.Ordinal);")]
+    [InlineData("_ = string.{|DA0006:Compare(\"a\", \"b\", ignoreCase: true)|};", "_ = string.Compare(\"a\", \"b\", comparisonType: StringComparison.OrdinalIgnoreCase);")]
+    [InlineData("_ = string.{|DA0006:Compare(\"a\", 0, \"b\", 0, 5)|};", "_ = string.Compare(\"a\", 0, \"b\", 0, 5, StringComparison.Ordinal);")]
+    [InlineData("list.Sort(string.{|DA0006:Compare|});", "list.Sort(string.CompareOrdinal);")]
+    [InlineData("Array.Sort(array, String.{|DA0006:Compare|});", "Array.Sort(array, String.CompareOrdinal);")]
     [InlineData(
         "names\n            .Where(n => n.Length > 5)\n            .{|DA0006:OrderBy(\n                n => n\n            )|}\n            .ToList();",
         "names\n            .Where(n => n.Length > 5)\n            .OrderBy(\n                n => n, StringComparer.Ordinal\n            )\n            .ToList();")]
@@ -56,6 +84,17 @@ public sealed class SortedTextTests
     [InlineData("SortedSet<string> set = {|DA0006:[\"b\", \"a\"]|};")]
     [InlineData("ImmutableSortedSet<string> set = {|DA0006:[\"b\", \"a\"]|};")]
     [InlineData("string? a = null; _ = a?.{|DA0006:CompareTo(\"b\")|};")]
+    [InlineData("Item? item = null; _ = item?.Name.{|DA0006:CompareTo(\"b\")|};")]
+    [InlineData("Item? item = null; _ = item?.Name.Trim()!.{|DA0006:CompareTo(\"b\")|};")]
+    [InlineData("Item? item = null; _ = item?.Tags[0].{|DA0006:CompareTo(\"b\")|};")]
+    [InlineData("_ = \"a\". /* why */ {|DA0006:CompareTo(\"b\")|};")]
+    [InlineData("MemoryExtensions.{|DA0006:Sort<string>(array.AsSpan())|};")]
+    [InlineData("bool ignore = array.Length > 5; _ = string.{|DA0006:Compare(\"a\", \"b\", ignore)|};")]
+    [InlineData("Func<string?, int> compare = \"a\".{|DA0006:CompareTo|};")]
+    [InlineData("items.{|DA0006:OrderBy(i => (i.Id, (i.Name, i.Sign)))|};")]
+    [InlineData("items.{|DA0006:OrderBy(i => ((int, string)?)(i.Id, i.Name))|};")]
+    [InlineData("items.{|DA0006:OrderBy(i => Tuple.Create(i.Id, i.Name))|};")]
+    [InlineData("names.{|DA0006:OrderBy(\n#if DEBUG\n    n => n\n#else\n    n => n + \"b\"\n#endif\n    )|};")]
     public Task Where_a_comparer_has_no_place_there_is_a_finding_and_no_fix(string statement) => Verify(InMethod(statement));
 
     [Theory]
@@ -83,6 +122,12 @@ public sealed class SortedTextTests
     [InlineData("_ = from item in items.AsQueryable() orderby item.Name select item;")]
     [InlineData("items.AsQueryable().Select(i => i.Tags.OrderBy(t => t).First());")]
     [InlineData("Own.OrderBy(\"b\");")]
+    [InlineData("items.OrderBy(i => ((int, char)?)(i.Id, i.Sign));")]
+    [InlineData("list.Sort(string.CompareOrdinal);")]
+    [InlineData("_ = nameof(string.Compare);")]
+    [InlineData("_ = string.Compare(\"a\", \"b\", false, System.Globalization.CultureInfo.InvariantCulture);")]
+    [InlineData("var builder = ImmutableSortedSet.CreateBuilder<string>(StringComparer.Ordinal); _ = builder.ToImmutableSortedSet();")]
+    [InlineData("var builder = ImmutableSortedDictionary.CreateBuilder<string, int>(StringComparer.Ordinal); _ = builder.ToImmutableSortedDictionary();")]
     public Task A_comparer_a_number_or_a_query_is_fine(string statement) => Verify(InMethod(statement));
 
     [Fact]
@@ -92,13 +137,100 @@ public sealed class SortedTextTests
     [InlineData("C:/repo/src/obj/Debug/net10.0/Gen/Gen.Names/Names.g.cs", 0)]
     [InlineData("Gen/Gen.Names/Names.g.cs", 0)]
     [InlineData("C:/repo/src/Template.g.cs", 1)]
-    public async Task What_a_source_generator_wrote_is_left_alone(string path, int findings)
+    [InlineData("C:/repo/src/Generated/Gen/Gen.Names/Names.g.cs", 0, "Generated")]
+    [InlineData("C:/repo/src/Generated/Gen/Gen.Names/Names.g.cs", 0, "Generated/")]
+    [InlineData("C:\\repo\\src\\Generated\\Gen\\Gen.Names\\Names.g.cs", 0, "C:\\repo\\src\\Generated")]
+    [InlineData("C:/repo/Generated/Gen/Gen.Names/Names.g.cs", 0, "../Generated")]
+    [InlineData("C:/repo/src/Generated/Gen/Gen.Names/Names.g.cs", 1, "")]
+    [InlineData("C:/repo/src/GeneratedByHand/Names.g.cs", 1, "Generated")]
+    public async Task What_a_source_generator_wrote_is_left_alone(string path, int findings, string? output = null)
     {
-        var references = await ReferenceAssemblies.Net.Net90.ResolveAsync(LanguageNames.CSharp, TestContext.Current.CancellationToken);
-        var tree = CSharpSyntaxTree.ParseText("// <auto-generated/>\nusing System.Linq; class C { object M(string[] names) => names.OrderBy(n => n); }", path: path);
-        var found = await CSharpCompilation.Create("test", [tree], references).WithAnalyzers([new SortedTextAnalyzer()]).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(findings, found.Length);
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The paths are those of Windows.");
+        const string Source = "// <auto-generated/>\nusing System.Linq; class C { object M(string[] names) => names.OrderBy(n => n); }";
+        (string, string)[] properties = output is null ? [] : [("ProjectDir", "C:\\repo\\src\\"), ("CompilerGeneratedFilesOutputPath", output)];
+        Assert.Equal(findings, (await RuleTest<SortedTextAnalyzer>.FindAsync(path, Source, properties)).Length);
     }
+
+    [Theory]
+    [InlineData("Names_razor.g.cs", "Names.razor", 1)]
+    [InlineData("Names_razor.decl.g.cs", "Names.razor", 1)]
+    [InlineData("Index_cshtml.g.cs", "Index.cshtml", 1)]
+    [InlineData("Names_razor.g.cs", "Names.tt", 0)]
+    public async Task Code_a_person_wrote_in_a_Razor_file_is_looked_at_there(string generated, string file, int findings)
+    {
+        var source = $$"""
+            // <auto-generated/>
+            using System.Linq;
+            class C
+            {
+                object Own(string[] names) => names.OrderBy(n => n);
+            #line (5,15)-(5,40) 30 "C:/repo/{{file}}"
+                object M(string[] names) => names.OrderBy(n => n);
+            #line default
+            #line hidden
+                object Own2(string[] names) => names.OrderBy(n => n);
+            }
+            """;
+        var found = await RuleTest<SortedTextAnalyzer>.FindAsync("Microsoft.CodeAnalysis.Razor.Compiler/Razor/" + generated, source);
+        Assert.Equal(findings, found.Length);
+        Assert.All(found, finding =>
+        {
+            var place = finding.Location.GetMappedLineSpan();
+            Assert.Equal(("C:/repo/" + file, 4), (place.Path, place.StartLinePosition.Line));
+            Assert.Empty(finding.Properties);
+        });
+    }
+
+    [Fact]
+    public async Task A_place_without_a_fix_does_not_stop_the_others_in_the_solution()
+    {
+        const string Bad = "record Bad(string Name) { static int? M(Bad? bad) => bad?.Name.CompareTo(\"b\"); }";
+        const string Good = "using System.Linq; class Good { object M(string[] names) => names.OrderBy(n => n); int? Bad(string? a) => a?.CompareTo(\"b\"); int Again(string a) => a.CompareTo(\"b\"); }";
+        const string Repaired = "using System.Linq; class Good { object M(string[] names) => names.OrderBy(n => n, System.StringComparer.Ordinal); int? Bad(string? a) => a?.CompareTo(\"b\"); int Again(string a) => string.Compare(a, \"b\", System.StringComparison.Ordinal); }";
+        var token = TestContext.Current.CancellationToken;
+        var references = await ReferenceAssemblies.Net.Net90.ResolveAsync(LanguageNames.CSharp, token);
+        using var workspace = new AdhocWorkspace();
+        var solution = workspace.CurrentSolution;
+        foreach (var (name, source) in new[] { ("Bad", Bad), ("Good", Good) })
+        {
+            solution = solution.AddProject(name, name, LanguageNames.CSharp).WithMetadataReferences(references)
+                .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable))
+                .AddDocument(name + ".cs", source, filePath: $"C:/repo/{name}.cs").Project.Solution;
+        }
+
+        // WHY: dotnet format takes the key from the fix of the first finding, and that one may have none.
+        var fix = new SortedTextCodeFix();
+        var context = new FixAllContext(Only("Bad", solution), fix, FixAllScope.Solution, codeActionEquivalenceKey: null!, [SortedTextAnalyzer.Id], new Found(), token);
+        var action = await fix.GetFixAllProvider().GetFixAsync(context);
+        var changed = (await action!.GetOperationsAsync(token)).OfType<ApplyChangesOperation>().Single().ChangedSolution;
+        Assert.Equal(Bad, (await Only("Bad", changed).GetTextAsync(token)).ToString());
+        Assert.Equal(Repaired, (await Only("Good", changed).GetTextAsync(token)).ToString());
+
+        static Document Only(string project, Solution all) => all.Projects.Single(one => one.Name == project).Documents.Single();
+    }
+
+    private sealed class Found : FixAllContext.DiagnosticProvider
+    {
+        public override async Task<IEnumerable<Diagnostic>> GetAllDiagnosticsAsync(Project project, CancellationToken cancellationToken) =>
+            await (await project.GetCompilationAsync(cancellationToken))!.WithAnalyzers([new SortedTextAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
+
+        public override async Task<IEnumerable<Diagnostic>> GetDocumentDiagnosticsAsync(Document document, CancellationToken cancellationToken)
+        {
+            var tree = await document.GetSyntaxTreeAsync(cancellationToken);
+            return (await GetAllDiagnosticsAsync(document.Project, cancellationToken)).Where(found => found.Location.SourceTree == tree);
+        }
+
+        public override Task<IEnumerable<Diagnostic>> GetProjectDiagnosticsAsync(Project project, CancellationToken cancellationToken) => Task.FromResult(Enumerable.Empty<Diagnostic>());
+    }
+
+    [Theory]
+    [InlineData("", "", "System.StringComparer.Ordinal")]
+    [InlineData("using System;\n", "", "StringComparer.Ordinal")]
+    [InlineData("using System;\nclass StringComparer { }\n", "", "System.StringComparer.Ordinal")]
+    [InlineData("namespace Own.System { class Nothing { } }\nnamespace Own {\n", "}", "global::System.StringComparer.Ordinal")]
+    public Task The_fix_writes_a_name_that_means_the_right_type(string start, string end, string comparer) => Fixes(
+        $"{start}class C {{ void M(global::System.Collections.Generic.List<string> list) {{ list.{{|DA0006:Sort()|}}; }} }}{end}",
+        $"{start}class C {{ void M(global::System.Collections.Generic.List<string> list) {{ list.Sort({comparer}); }} }}{end}");
 
 #if NET11_0_OR_GREATER
     // WHY: only the newest compiler, which the tests for net11.0 use, knows this syntax.
@@ -121,11 +253,21 @@ public sealed class SortedTextTests
     public Task A_project_without_cultures_is_left_alone(string value) =>
         Verify(InMethod("names.OrderBy(n => n);"), settings: ("/.globalconfig", $"is_global = true\nbuild_property.InvariantGlobalization = {value}\n"));
 
+    // WHY: this rule cannot see whether CA1310 runs at all, and two reports are better than none.
     [Theory]
-    [InlineData("is_global = true\ndotnet_diagnostic.CA1310.severity = warning\n", "_ = \"a\".CompareTo(\"b\"); _ = string.Compare(\"a\", \"b\");")]
-    [InlineData("is_global = true\ndotnet_diagnostic.CA1310.severity = error\n", "_ = \"a\".CompareTo(\"b\"); names.{|DA0006:Order()|};")]
-    [InlineData("is_global = true\ndotnet_diagnostic.CA1310.severity = none\n", "_ = \"a\".{|DA0006:CompareTo(\"b\")|};")]
-    public Task What_CA1310_reports_is_not_reported_twice(string config, string statement) => Verify(InMethod(statement), fix: false, ("/.globalconfig", config));
+    [InlineData("warning")]
+    [InlineData("error")]
+    [InlineData("none")]
+    public Task CA1310_does_not_silence_this_rule(string severity) => Verify(
+        InMethod("_ = \"a\".{|DA0006:CompareTo(\"b\")|}; _ = string.{|DA0006:Compare(\"a\", \"b\")|};"),
+        fix: false,
+        ("/.globalconfig", $"is_global = true\ndotnet_diagnostic.CA1310.severity = {severity}\n"));
+
+    [Fact]
+    public Task A_pragma_for_CA1310_does_not_silence_this_rule() => Verify(
+        InMethod("\n#pragma warning disable CA1310\n_ = \"a\".{|DA0006:CompareTo(\"b\")|};\n#pragma warning restore CA1310\n"),
+        fix: false,
+        ("/.globalconfig", "is_global = true\ndotnet_diagnostic.CA1310.severity = warning\n"));
 
     [Theory]
     [InlineData(
