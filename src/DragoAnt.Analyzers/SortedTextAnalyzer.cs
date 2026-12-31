@@ -22,6 +22,7 @@ public sealed class SortedTextAnalyzer : DiagnosticAnalyzer
 
     private const string Comparer = "StringComparer.Ordinal";
     private const string Comparison = "StringComparison.Ordinal";
+    private const string Command = "dotnet format analyzers --diagnostics " + Id + " --severity warn";
 
     private static readonly DiagnosticDescriptor Rule = new(
         Id,
@@ -167,7 +168,15 @@ public sealed class SortedTextAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        // WHY: orderby in a query has no place for a comparer, there is no comparer for a tuple, and a?.CompareTo(b) is null when a is, but string.Compare is not.
+        var canFix = fix is not null && !isTuple && operation.Syntax switch
+        {
+            InvocationExpressionSyntax { Expression: MemberBindingExpressionSyntax } => name != "CompareTo",
+            InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax => true,
+            _ => false,
+        };
         advice = isTuple ? $"sort by each part on its own, and pass {Comparer} for the text" : advice ?? $"pass {Comparer}";
+        advice += canFix ? $". This does it for you: '{Command}'" : string.Empty;
         var start = operation.Syntax switch
         {
             InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } => access.Name.SpanStart,
@@ -180,8 +189,6 @@ public sealed class SortedTextAnalyzer : DiagnosticAnalyzer
             _ => operation.Syntax.Span.End,
         };
 
-        // WHY: orderby in a query has no place for a comparer, and there is no comparer for a tuple.
-        var canFix = fix is not null && !isTuple && operation.Syntax is InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax;
         context.ReportDiagnostic(Diagnostic.Create(
             Rule,
             Location.Create(tree, TextSpan.FromBounds(start, end)),

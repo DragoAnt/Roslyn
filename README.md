@@ -26,6 +26,8 @@ Source-only helpers for Roslyn analyzers, source generators and code fixes: each
 | [`DA0003`](./docs/rules/DA0003.md) | A `catch` of every error leaves a trace, or says why not. |
 | [`DA0004`](./docs/rules/DA0004.md) | A result that can say "failed" is looked at. |
 | [`DA0005`](./docs/rules/DA0005.md) | An exception says what went wrong. |
+| [`DA0006`](./docs/rules/DA0006.md) | Who sorts text says how. |
+| [`DA0007`](./docs/rules/DA0007.md) | A number or a date becomes text in a language somebody chose. |
 
 ## Overview
 

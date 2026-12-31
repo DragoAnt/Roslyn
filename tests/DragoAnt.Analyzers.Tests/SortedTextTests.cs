@@ -130,14 +130,26 @@ public sealed class SortedTextTests
     [Theory]
     [InlineData(
         "names.OrderBy(n => n);",
-        "The order of this text depends on the language of the computer, because 'OrderBy' is not told how to compare. Fix: pass StringComparer.Ordinal.")]
+        "The order of this text depends on the language of the computer, because 'OrderBy' is not told how to compare. Fix: pass StringComparer.Ordinal. This does it for you: 'dotnet format analyzers --diagnostics DA0006 --severity warn'.")]
     [InlineData(
         "items.OrderBy(i => (i.Id, i.Name));",
         "The order of this text depends on the language of the computer, because 'OrderBy' is not told how to compare. Fix: sort by each part on its own, and pass StringComparer.Ordinal for the text.")]
     [InlineData(
         "_ = \"a\".CompareTo(\"b\");",
+        "The order of this text depends on the language of the computer, because 'CompareTo' is not told how to compare. Fix: call string.Compare with StringComparison.Ordinal. This does it for you: 'dotnet format analyzers --diagnostics DA0006 --severity warn'.")]
+    [InlineData(
+        "string? a = null; _ = a?.CompareTo(\"b\");",
         "The order of this text depends on the language of the computer, because 'CompareTo' is not told how to compare. Fix: call string.Compare with StringComparison.Ordinal.")]
-    public async Task The_message_says_what_to_do(string statement, string message) => Assert.Equal(message, await RuleTest<SortedTextAnalyzer>.MessageAsync(InMethod(statement)));
+    [InlineData(
+        "_ = from item in items orderby item.Name select item;",
+        "The order of this text depends on the language of the computer, because 'OrderBy' is not told how to compare. Fix: pass StringComparer.Ordinal.")]
+    public async Task The_message_says_what_to_do_and_names_the_command_when_there_is_a_fix(string statement, string message)
+    {
+        var shown = await RuleTest<SortedTextAnalyzer>.MessageAsync(InMethod(statement));
+
+        Assert.Equal(message, shown);
+        Assert.True(shown.Length < 300, $"The message has {shown.Length} characters.");
+    }
 
     private static string InMethod(string statement) =>
         $$"""

@@ -16,11 +16,12 @@ public sealed class RulePageTests
     /// <summary>What the blocks take for granted.</summary>
     private const string Reader = """
         global using System; global using System.Collections.Generic; global using System.Diagnostics.CodeAnalysis; global using System.IO;
-        global using System.Linq; global using System.Net.Http; global using System.Threading.Tasks; global using Contoso;
+        global using System.Globalization; global using System.Linq; global using System.Net.Http; global using System.Text; global using System.Threading.Tasks; global using Contoso;
 
         namespace Contoso
         {
-            public class Order { }
+            public class Order { public int Id => 0; public string Name => ""; public DateTime Date => default; }
+            public class Database { public IQueryable<Order> Orders => null!; }
             public class OrderResult { public bool Succeeded => false; public OrderResult OnFailure(Action<string> run) => this; }
             public class IdentityResult { public bool Succeeded => false; }
             public class Outcome { public int Code => 0; }
@@ -50,6 +51,14 @@ public sealed class RulePageTests
             private readonly int id = 5;
             private readonly int[] items = [];
             private readonly HashSet<string> names = [];
+            private readonly List<string> parts = [];
+            private readonly Database db = new();
+            private readonly Order order = new();
+            private readonly StringBuilder text = new();
+            private readonly double width = 1.5;
+            private readonly decimal price = 1.5m;
+            private readonly int count = 5;
+            private readonly object? value = null;
             private readonly Uri uri = new("https://contoso.com");
             private readonly User user = new();
             private readonly Orders orders = new();

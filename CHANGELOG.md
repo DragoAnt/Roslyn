@@ -18,7 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - [DA0007](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0007.md): a number, a date, an `object` or a `T` becomes text in a language somebody chose.
 
   Both are silent in a project with `InvariantGlobalization`, and do not repeat what CA1305 and CA1310 report.
-- **An article, [The agent reads every warning](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules-for-agents.md)**: which mistakes of a coding agent a warning can catch, and how to write a rule of your own. The pages of the rules show corner cases, and a test runs each rule over its page.
+- **An article, [The agent reads every warning](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules-for-agents.md)**: which mistakes of a coding agent a warning can catch, how to write a rule of your own ([complete code](https://github.com/DragoAnt/Roslyn/blob/main/docs/write-a-rule.md)), and how an agent runs a fix from the command line. The pages of the rules show corner cases, and a test runs each rule over its page.
+
+### Changed
+
+- The message of DA0001 names the command that deletes every such comment, and puts the reason before the deletion. The message of DA0006 names its command too, where there is a fix.
 
 ## [1.1.0] - 2026-12-30
 

@@ -19,7 +19,7 @@ public sealed class CommentSaysWhyAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor Rule = new(
         Id,
         title: "A comment says why",
-        messageFormat: "This comment gives no reason, and what the code does the code says itself. Fix: delete the comment, or start it with 'WHY:' and the reason.",
+        messageFormat: "This comment gives no reason, and what the code does the code says itself. Fix: start it with 'WHY:' and the reason, or delete it. This deletes every such comment: 'dotnet format analyzers --diagnostics DA0001 --severity warn'.",
         category: "Comments",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,

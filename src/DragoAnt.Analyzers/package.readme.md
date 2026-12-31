@@ -24,6 +24,8 @@ It is a development dependency: nothing of it reaches the users of your package.
 | [DA0006](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0006.md) | Who sorts text says how, so that the order is the same on every computer | Warning | passes `StringComparer.Ordinal` |
 | [DA0007](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0007.md) | A number or a date becomes text in a language somebody chose | Warning | by hand |
 
+For DA0001 and DA0006, a person or an agent runs the fix for all findings at once with `dotnet format analyzers --diagnostics DA0006 --severity warn`; read the diff before you commit. For the other rules the same command prints `Unable to fix` and still ends with 0, so build again to see what is left.
+
 ```csharp
 // Take five items                                          <- DA0001
 var page = items.Take(5);

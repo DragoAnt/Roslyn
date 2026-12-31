@@ -38,7 +38,7 @@ A `#pragma` without a reason and a result that nobody looks at do the same. A li
 
 ## Why the build, and not a text file
 
-You can write "never swallow an exception" into `AGENTS.md`. The agent reads it at the start, and in a long task it gets lost. The build does not forget. It answers each time, names the line, and says what to do. The answer is yes or no, so there is nothing to discuss. Anthropic gives [the same advice](https://code.claude.com/docs/en/best-practices): "If you give it something that comes back pass or fail, Claude can close that loop itself."
+You can write "never swallow an exception" into `AGENTS.md`. The agent reads it at the start, and we saw it get lost in long tasks. The build does not forget. It answers each time, names the line, and says what to do. The answer is yes or no, so there is nothing to discuss. Anthropic gives [the same advice](https://code.claude.com/docs/en/best-practices): "If you give it something that comes back pass or fail, Claude can close that loop itself."
 
 ```mermaid
 flowchart LR
@@ -68,122 +68,77 @@ OpenAI does it [on purpose](https://openai.com/index/harness-engineering/): "Bec
 
 Take a habit you have seen more than once. Here is one: a test fails now and then, the agent adds `await Task.Delay(500)`, and the test is green until the build server is busy.
 
-The rule lives in a project of its own, `tools/Team.Analyzers`. [DragoAnt.Roslyn.Shared.Sources](./consuming.md) brings the small helpers that every analyzer needs:
-
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
-    <LangVersion>latest</LangVersion>
-    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-    <!-- RS2008 asks for release notes of the rules. They are for a rule that you publish. -->
-    <NoWarn>$(NoWarn);RS2008</NoWarn>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
-    <PackageReference Include="DragoAnt.Roslyn.Shared.Sources" Version="1.1.0" PrivateAssets="all" />
-  </ItemGroup>
-</Project>
-```
-
-This is the whole rule. A wait inside a loop is fine, because the loop asks again:
+The core of the rule is one method. It looks at every number: is it the time of a wait? A wait inside a loop is fine, because the loop asks again:
 
 ```csharp
-using System.Collections.Immutable;
-using System.Linq;
-using DragoAnt.Roslyn.Shared;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Diagnostics;
-
-[DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class FixedWaitAnalyzer : DiagnosticAnalyzer
+private static void Check(SyntaxNodeAnalysisContext context)
 {
-    private static readonly DiagnosticDescriptor Rule = new(
-        "TEAM001",
-        "A test does not wait for a fixed time",
-        "This test waits {0} ms and hopes that the work is done by then. Fix: await the work itself, or ask for the result in a loop with a timeout. A larger number is not a fix.",
-        "Tests",
-        DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
-
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
-
-    public override void Initialize(AnalysisContext context)
+    var number = (LiteralExpressionSyntax)context.Node;
+    var isWait = SyntaxHelpers.GetTargetParameter(context.SemanticModel, number)?.ContainingSymbol
+        is { Name: "Delay", ContainingType.Name: "Task" } or { Name: "Sleep", ContainingType.Name: "Thread" };
+    if (isWait && !number.Ancestors().Any(node => node is WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax))
     {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.EnableConcurrentExecution();
-        context.RegisterSyntaxNodeAction(Check, SyntaxKind.NumericLiteralExpression);
-    }
-
-    private static void Check(SyntaxNodeAnalysisContext context)
-    {
-        var number = (LiteralExpressionSyntax)context.Node;
-        var isWait = SyntaxHelpers.GetTargetParameter(context.SemanticModel, number)?.ContainingSymbol
-            is { Name: "Delay", ContainingType.Name: "Task" } or { Name: "Sleep", ContainingType.Name: "Thread" };
-        if (isWait && !number.Ancestors().Any(node => node is WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax))
-        {
-            context.ReportDiagnostic(DiagnosticHelpers.Create(Rule, number.GetLocation(), number.Token.ValueText));
-        }
+        context.ReportDiagnostic(DiagnosticHelpers.Create(Rule, number.GetLocation(), number.Token.ValueText));
     }
 }
 ```
 
-The test needs xUnit and [DragoAnt.Roslyn.Testing](./testing.md). `RunAsync` returns the number of findings, and `RunBrokenAsync` proves that half a file in an editor does not crash the rule:
+[Write a rule of your own](./write-a-rule.md) has the complete code to copy: the project, the rule and its test. You need no package to use it. Reference the project from your test projects, and the next build has the rule.
 
-```csharp
-using DragoAnt.Roslyn.Testing;
+## Let the tool repair it
 
-public sealed class FixedWaitTests
-{
-    [Theory]
-    [InlineData("await Task.Delay(500);", 1)]
-    [InlineData("System.Threading.Thread.Sleep(500);", 1)]
-    [InlineData("while (!shipped) { await Task.Delay(50); }", 0)]
-    public async Task Only_a_fixed_wait_is_reported(string statement, int findings)
-    {
-        var code = $$"""
-            using System.Threading.Tasks;
-            class OrderTests { bool shipped = false; async Task Ships() { await Task.Yield(); {{statement}} } }
-            """;
+Most people know a code fixer as the light bulb of an IDE. An agent runs the same fixer from the command line, for all findings at once:
 
-        Assert.Equal(findings, await RuleHunt.RunAsync(new FixedWaitAnalyzer(), fix: null, code));
-        await RuleHunt.RunBrokenAsync(new FixedWaitAnalyzer(), fix: null, code);
-    }
-}
+```sh
+dotnet format analyzers src/App --diagnostics DA0001 --severity warn
 ```
 
-It misses `Task.Delay(TimeSpan.FromSeconds(1))`. Add that when you meet it.
+This repaired two files in 7 seconds. With `--verify-no-changes` it changes nothing, and ends with 2 while there is a finding: good for a check in CI.
 
-You need no package to use it. Reference the project from your test projects, and the next build has the rule:
+For a rule without a fixer it prints this, and ends with **0**:
 
-```xml
-<ProjectReference Include="../../tools/Team.Analyzers/Team.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+```text
+Unable to fix DA0003. No associated code fix found.
 ```
+
+So success is no proof: build again.
+
+Not every rule should have a fixer:
+
+| The right answer | Fixer | Example |
+| --- | --- | --- |
+| is always the same | yes | [`DA0006`](./rules/DA0006.md) passes `StringComparer.Ordinal` |
+| is known only to a person | no, and the message says so | [`DA0002`](./rules/DA0002.md) asks for the reason |
+| depends on the place | no, and the message names the choices | [`DA0003`](./rules/DA0003.md): catch less, log or rethrow |
+
+The rule about waiting belongs in the last row. Where there is a fixer, let the message name the command, so that the agent finds it. And read the diff before you commit: the fixer of DA0001 also deletes a comment with a real reason, when the `WHY:` in front of it is missing.
 
 ## Noise is worse with an agent
 
-A person shrugs at a false warning. An agent obeys it and changes good code. So measure a rule before you switch it on:
+A person shrugs at a false warning. We saw agents obey it and change good code. So measure a rule before you switch it on:
 
 1. Run it over your repositories without changing them: put the `<Analyzer Include="..." />` into a file of its own and build with `-p:CustomAfterDirectoryBuildTargets=<full path of that file>`.
 2. Read every finding in shipped code and mark it: a real bug, or harmless.
 3. Most are real: make it an error. Few are real: leave it off.
 4. Take the real cases into a narrower rule, and measure again.
 
-In our 12 repositories, two promising rules about culture gave 91 findings in shipped code and no real bug. A short list of forbidden calls gave 13 findings, and 10 of them were real. Google asks this of a new check: "[Produce less than 10% effective false positives](https://abseil.io/resources/swe-book/html/ch20.html)".
+In our repositories, two promising rules about culture gave 91 findings in shipped code and no real bug. Our own two are narrower: 12 of the 14 findings of DA0006 were real, and 15 of the 17 of DA0007. Google asks this of a new check: "[Produce less than 10% effective false positives](https://abseil.io/resources/swe-book/html/ch20.html)". We are not there yet.
 
 ## Our rules
 
 [DragoAnt.Analyzers](../src/DragoAnt.Analyzers/package.readme.md) has the habits that we met more than once. Each page has bad and good code, the corner cases and the limits.
 
-| Rule | The habit | Bad | Good |
-| --- | --- | --- | --- |
-| [`DA0001`](./rules/DA0001.md) | a comment repeats the code | `// Take five items` | `// WHY: the order service rejects more than five.` |
-| [`DA0002`](./rules/DA0002.md) | a warning is in the way, so it is switched off | `#pragma warning disable CA2000` | `#pragma warning disable CA2000 // the factory disposes it` |
-| [`DA0003`](./rules/DA0003.md) | an error is in the way, so it is swallowed | `catch (Exception) { return null; }` | `catch (HttpRequestException error) { log.Write(error); return null; }` |
-| [`DA0004`](./rules/DA0004.md) | a call can fail, and nobody asks | `orders.Cancel(id);` | `if (!orders.Cancel(id).Succeeded) { ... }` |
-| [`DA0005`](./rules/DA0005.md) | an exception says nothing | `throw new InvalidOperationException();` | `throw new InvalidOperationException($"There is no user {id}");` |
+| Rule | The habit | Bad | Good | Fix |
+| --- | --- | --- | --- | --- |
+| [`DA0001`](./rules/DA0001.md) | a comment repeats the code | `// Take five items` | `// WHY: the order service rejects more than five.` | `dotnet format analyzers --diagnostics DA0001 --severity warn` |
+| [`DA0002`](./rules/DA0002.md) | a warning is in the way, so it is switched off | `#pragma warning disable CA2000` | `#pragma warning disable CA2000 // the factory disposes it` | by hand |
+| [`DA0003`](./rules/DA0003.md) | an error is in the way, so it is swallowed | `catch (Exception) { return null; }` | `catch (HttpRequestException error) { log.Write(error); return null; }` | by hand |
+| [`DA0004`](./rules/DA0004.md) | a call can fail, and nobody asks | `orders.Cancel(id);` | `if (!orders.Cancel(id).Succeeded) { ... }` | by hand |
+| [`DA0005`](./rules/DA0005.md) | an exception says nothing | `throw new InvalidOperationException();` | `throw new InvalidOperationException($"There is no user {id}");` | by hand |
+| [`DA0006`](./rules/DA0006.md) | text is sorted, and nobody says how | `names.OrderBy(n => n)` | `names.OrderBy(n => n, StringComparer.Ordinal)` | `dotnet format analyzers --diagnostics DA0006 --severity warn` |
+| [`DA0007`](./rules/DA0007.md) | a number becomes text in the language of the computer | `$"{name};{price}"` | `string.Create(CultureInfo.InvariantCulture, $"{name};{price}")` | by hand |
+
+DA0007 is the rule for the mistake at the start: it reports `ExplicitDefaultValue.ToString()` when the text is returned or joined to other text, but not when it goes into a variable first, as in the line above.
 
 ## What a rule cannot do
 

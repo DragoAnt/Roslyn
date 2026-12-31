@@ -5,17 +5,27 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace DragoAnt.Analyzers.Tests;
 
-/// <summary>Builds the rule and the test that <c>docs/rules-for-agents.md</c> shows, and runs that test.</summary>
+/// <summary>Builds the rule and the test that <c>docs/write-a-rule.md</c> shows, and runs that test. The article shows the core of the same rule.</summary>
 public sealed partial class ArticleTests
 {
     private const string TestProject = "global using System; global using System.Threading.Tasks; global using Xunit;";
 
     [Fact]
-    public async Task The_rule_in_the_article_passes_its_test()
+    public async Task The_core_in_the_article_is_the_one_of_the_complete_rule()
+    {
+        var core = Assert.Single(await BlocksAsync("rules-for-agents.md"), code => code.Contains("void Check(", StringComparison.Ordinal));
+        var rule = Assert.Single(await BlocksAsync("write-a-rule.md"), code => code.Contains("void Check(", StringComparison.Ordinal));
+
+        Assert.Contains(WithoutIndentation(core), WithoutIndentation(rule), StringComparison.Ordinal);
+
+        static string WithoutIndentation(string code) => string.Join('\n', code.Split('\n').Select(line => line.Trim()));
+    }
+
+    [Fact]
+    public async Task The_complete_rule_passes_its_test()
     {
         var token = TestContext.Current.CancellationToken;
-        var article = await File.ReadAllTextAsync(Path.Combine(Repository.Root, "docs", "rules-for-agents.md"), token);
-        var blocks = Fence().Matches(article).Select(match => match.Groups[1].Value).Where(code => code.Contains("public sealed class", StringComparison.Ordinal)).ToList();
+        var blocks = await BlocksAsync("write-a-rule.md");
         Assert.Equal(2, blocks.Count);
 
         var shared = Directory.GetFiles(Path.Combine(Repository.Root, "src", "DragoAnt.Roslyn.Shared.Sources", "src", "Common"), "*.cs").Select(File.ReadAllText);
@@ -32,6 +42,9 @@ public sealed partial class ArticleTests
             await (Task)test.Invoke(Activator.CreateInstance(test.DeclaringType!), row.Data)!;
         }
     }
+
+    private static async Task<List<string>> BlocksAsync(string page) =>
+        [.. Fence().Matches(await File.ReadAllTextAsync(Path.Combine(Repository.Root, "docs", page), TestContext.Current.CancellationToken)).Select(match => match.Groups[1].Value)];
 
     [GeneratedRegex(@"```csharp\r?\n(.*?)```", RegexOptions.Singleline)]
     private static partial Regex Fence();

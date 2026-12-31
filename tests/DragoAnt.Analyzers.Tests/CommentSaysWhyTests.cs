@@ -288,6 +288,18 @@ public sealed class CommentSaysWhyTests
 #endif
 
     [Fact]
+    public async Task The_message_says_what_to_do_and_names_the_command()
+    {
+        var message = await RuleTest<CommentSaysWhyAnalyzer>.MessageAsync("class Cart\n{\n    // five\n    int limit = 5;\n}\n");
+
+        Assert.Equal(
+            "This comment gives no reason, and what the code does the code says itself. Fix: start it with 'WHY:' and the reason, or delete it. "
+            + "This deletes every such comment: 'dotnet format analyzers --diagnostics DA0001 --severity warn'.",
+            message);
+        Assert.True(message.Length < 300, $"The message has {message.Length} characters.");
+    }
+
+    [Fact]
     public async Task Every_rule_has_a_page()
     {
         foreach (var rule in new CommentSaysWhyAnalyzer().SupportedDiagnostics)
