@@ -1,13 +1,13 @@
 # DragoAnt.Roslyn
 
-Source-only helpers for Roslyn analyzers, source generators and code fixes: each component compiles its own `internal` copy, so no helper assembly has to load next to it and two packages built against different helper versions never collide.
-
 <!-- nuget:skip -->
 [![CI](https://img.shields.io/github/actions/workflow/status/DragoAnt/Roslyn/ci.yml?branch=main)](https://github.com/DragoAnt/Roslyn/actions/workflows/ci.yml)
 [![NuGet](https://img.shields.io/nuget/v/DragoAnt.Roslyn.Shared.Sources)](https://www.nuget.org/packages/DragoAnt.Roslyn.Shared.Sources)
 [![License](https://img.shields.io/github/license/DragoAnt/Roslyn)](https://github.com/DragoAnt/Roslyn/blob/main/LICENSE)
 ![Roslyn](https://img.shields.io/badge/Roslyn-5.0%2B%20%7C%20netstandard2.0-512BD4)
 <!-- /nuget:skip -->
+
+Source-only helpers for Roslyn analyzers, source generators and code fixes: each component compiles its own `internal` copy, so no helper assembly has to load next to it and two packages built against different helper versions never collide.
 
 ## Three packages
 
@@ -46,6 +46,13 @@ dotnet add package DragoAnt.Roslyn.Shared.Sources
 ```
 
 Add it to the analyzer, generator or code-fix project, keep `PrivateAssets="all"` on the reference, and name the parts with `DragoAntRoslynSharedParts` ([consuming](./docs/consuming.md)).
+
+## Requirements
+
+| What | Needed |
+| --- | --- |
+| Your component | targets `netstandard2.0` |
+| The .NET SDK that builds with your component | 10 or later: the helpers are built against Roslyn 5.0 |
 
 ## Quick start
 
