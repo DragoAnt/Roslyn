@@ -21,6 +21,8 @@ It is a development dependency: nothing of it reaches the users of your package.
 | [DA0003](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0003.md) | A `catch` of every error logs it, throws it on, or says why it drops it | Warning | by hand |
 | [DA0004](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0004.md) | A result that can say "failed", like `IdentityResult`, is looked at | Warning | by hand |
 | [DA0005](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0005.md) | An exception has a message that says what went wrong | Warning | by hand |
+| [DA0006](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0006.md) | Who sorts text says how, so that the order is the same on every computer | Warning | passes `StringComparer.Ordinal` |
+| [DA0007](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0007.md) | A number or a date becomes text in a language somebody chose | Warning | by hand |
 
 ```csharp
 // Take five items                                          <- DA0001
@@ -42,6 +44,10 @@ catch (Exception) { return null; }                    // <- DA0003: nobody hears
 await users.SetTwoFactorEnabledAsync(user, true);     // <- DA0004: did it work?
 
 throw new InvalidOperationException();                // <- DA0005: what is invalid?
+
+foreach (var name in names.OrderBy(n => n)) { }       // <- DA0006: another order on another computer
+
+File.WriteAllText(path, $"width: {1.5}");             // <- DA0007: "1.5" here, "1,5" there
 ```
 
 For DA0001, other prefixes that may stay, for your team or a tool, go into `.editorconfig`; `WHY:`, `TODO` and the comments of well-known tools stay anyway:
