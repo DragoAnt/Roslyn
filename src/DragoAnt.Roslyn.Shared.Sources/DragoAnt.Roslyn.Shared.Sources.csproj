@@ -24,7 +24,7 @@
 
   <ItemGroup>
     <None Include="src/**/*.cs" Pack="true" PackagePath="src/" />
-    <None Update="build/*.targets" Pack="true" PackagePath="build/" />
+    <None Update="build/*.props;build/*.targets" Pack="true" PackagePath="build/" />
   </ItemGroup>
 
 </Project>

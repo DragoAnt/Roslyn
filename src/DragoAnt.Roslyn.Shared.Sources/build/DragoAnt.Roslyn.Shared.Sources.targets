@@ -39,6 +39,9 @@
     <Warning Code="DARS002"
              Condition="!Exists('$(_DragoAntRoslynSharedRoot)Common')"
              Text="DragoAntRoslynSharedSourceRoot '$(DragoAntRoslynSharedSourceRoot)' has no Common folder, so no shared helper is compiled." />
+    <Error Code="DARS003" File="$(MSBuildProjectFullPath)"
+           Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(LangVersion)', '^[0-9]+([.][0-9]+)?$')) and $([MSBuild]::VersionLessThan('$(LangVersion)', '12.0'))"
+           Text="The shared helpers need C# 12, and $(MSBuildProjectName) has C# $(LangVersion). Fix: Set &lt;LangVersion&gt;latest&lt;/LangVersion&gt; in the project; its target framework stays as it is." />
   </Target>
 
 </Project>

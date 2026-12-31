@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - [DA0004](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0004.md): a result that can say "failed" is looked at; `DA0004.result_types` names your own result types. Test projects are left alone.
   - [DA0005](https://github.com/DragoAnt/Roslyn/blob/main/docs/rules/DA0005.md): an exception has a message that says what went wrong.
 
+### Fixed
+
+- **DragoAnt.Roslyn.Shared.Sources compiles in a new `netstandard2.0` project.** The sources need C# 12, and such a project has C# 7.3, so it stopped with `CS8370`. The package sets `LangVersion` to `latest` when nothing else does, and a version below 12 is the error `DARS003`, with its fix.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added
