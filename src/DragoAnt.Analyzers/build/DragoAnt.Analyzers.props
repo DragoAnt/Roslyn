@@ -1,0 +1,9 @@
+<Project>
+
+  <!-- What DA0006 and DA0007 have to know about the project. The .NET SDK hands InvariantGlobalization to the compiler only where its own rules run, and not for netstandard2.0. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="InvariantGlobalization" />
+    <CompilerVisibleProperty Include="CompilerGeneratedFilesOutputPath" />
+  </ItemGroup>
+
+</Project>

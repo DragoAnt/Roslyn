@@ -1,3 +1,9 @@
+using System.Globalization;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Testing;
+
 namespace DragoAnt.Analyzers.Tests;
 
 public sealed class TextWithoutCultureTests
@@ -46,6 +52,17 @@ public sealed class TextWithoutCultureTests
     [InlineData("any switch { string s => s, _ => {|DA0007:any|}.ToString()! }")]
     [InlineData("any is null ? \"\" : {|DA0007:any|}.ToString()!")]
     [InlineData("$\"{{|DA0007:any|}.ToString()}\"")]
+    [InlineData("$\"{{|DA0007:time|}:HH:mm}\"")]
+    [InlineData("$\"{{|DA0007:time|}:hhmm tt}\"")]
+    [InlineData("$\"{{|DA0007:(Half)5|}}\"")]
+    [InlineData("{|DA0007:number|}.ToString((IFormatProvider?)null)")]
+    [InlineData("{|DA0007:number|}.ToString(\"F2\", null)")]
+    [InlineData("{|DA0007:time|}.ToString(\"yyyyMMdd\", default(CultureInfo))")]
+    [InlineData("string.Create(null, $\"{{|DA0007:number|}}\")")]
+    [InlineData("text.Append(null, $\"{{|DA0007:number|}}\").ToString()")]
+    [InlineData("string.Join(\", \", {|DA0007:any|}.ToString(), name)")]
+    [InlineData("string.Join(\", \", new[] { {|DA0007:any|}.ToString(), name })")]
+    [InlineData("text.AppendJoin(\", \", {|DA0007:any|}.ToString(), name).ToString()")]
     public Task Text_in_the_language_of_the_computer_is_reported(string expression) => Verify(Returning(expression));
 
     [Theory]
@@ -76,6 +93,10 @@ public sealed class TextWithoutCultureTests
     [InlineData("mode.ToString()")]
     [InlineData("any.ToString() == name ? name : name")]
     [InlineData("Convert(any.ToString()!)")]
+    [InlineData("$\"{time:HHmmss} {offset:HHmmss.fff} {clock:hh'h'mm} {time:%H}\"")]
+    [InlineData("time.ToString(\"HHmmss\")")]
+    [InlineData("new[] { any.ToString() }.Length.ToString()")]
+    [InlineData("number.ToString(\"F0\", null)")]
     public Task What_is_the_same_everywhere_or_has_a_culture_is_fine(string expression) => Verify(Returning(expression));
 
     [Theory]
@@ -93,6 +114,7 @@ public sealed class TextWithoutCultureTests
 
     [Theory]
     [InlineData("Login($\"{{|DA0007:number|}}\");")]
+    [InlineData("LogIn($\"{{|DA0007:number|}}\");")]
     [InlineData("name = \"x\" + {|DA0007:number|};")]
     [InlineData("System.IO.File.WriteAllText(name, $\"{{|DA0007:number|}}\");")]
     public Task Text_for_anything_else_is_reported(string statement) => Verify(InMethod(statement));
@@ -114,20 +136,135 @@ public sealed class TextWithoutCultureTests
     public Task A_project_without_cultures_is_left_alone() =>
         Verify(Returning("$\"{number}\" + number + number.ToString()"), ("/.globalconfig", "is_global = true\nbuild_property.InvariantGlobalization = true\n"));
 
+    // WHY: this rule cannot see whether CA1305 runs at all, and two reports are better than none.
     [Theory]
-    [InlineData("warning", "number.ToString() + time.ToString(\"d\") + {|DA0007:number|} + $\"{{|DA0007:number|}}\"")]
-    [InlineData("error", "text.Append($\"{number}\").Append({|DA0007:number|}).ToString()")]
+    [InlineData("warning", "{|DA0007:number|}.ToString() + {|DA0007:time|}.ToString(\"d\") + {|DA0007:number|} + $\"{{|DA0007:number|}}\"")]
+    [InlineData("error", "text.Append($\"{{|DA0007:number|}}\").Append({|DA0007:number|}).ToString()")]
     [InlineData("warning", "{|DA0007:any|}.ToString()!")]
     [InlineData("warning", "{|DA0007:item|}.ToString()!")]
     [InlineData("none", "{|DA0007:number|}.ToString()")]
-    [InlineData("suggestion", "{|DA0007:number|}.ToString()")]
-    public Task What_CA1305_reports_is_not_reported_twice(string severity, string expression) =>
+    public Task CA1305_does_not_silence_this_rule(string severity, string expression) =>
         Verify(Returning(expression), ("/.editorconfig", $"root = true\n[*.cs]\ndotnet_diagnostic.CA1305.severity = {severity}\n"));
 
+    [Fact]
+    public Task A_pragma_for_CA1305_does_not_silence_this_rule() => Verify(
+        InMethod("\n#pragma warning disable CA1305\nname = {|DA0007:number|}.ToString();\n#pragma warning restore CA1305\n"),
+        ("/.globalconfig", "is_global = true\ndotnet_diagnostic.CA1305.severity = warning\n"));
+
+    [Fact]
+    public Task The_name_of_a_type_is_no_number() => Verify(
+        """
+        public class Plain
+        {
+            public override string ToString() => base.ToString()!;
+            public string Both() => $"{base.ToString()} of 5";
+        }
+
+        public struct Value
+        {
+            public override string ToString() => base.ToString()!;
+        }
+
+        public class Next : Plain
+        {
+            public override string ToString() => base.ToString();
+        }
+        """);
+
+    [Fact]
+    public Task A_type_parameter_is_reported_only_when_a_number_or_a_date_fits() => Verify(
+        """
+        using System;
+        using System.Collections.Generic;
+        using System.Numerics;
+        public interface IOwn { }
+        public class Texts
+        {
+            public string Whole<T>(T value) where T : IBinaryInteger<T> => $"{value}" + value;
+            public string Whole2<T>(T value) where T : struct, IBinaryInteger<T>, IFormattable => value.ToString()!;
+            public string Whole3<T, TBase>(T value) where TBase : IBinaryInteger<TBase> where T : TBase => $"{value}";
+            public string Own<T>(T value) where T : IOwn => $"{value}";
+            public string Text<T>(T value) where T : IEnumerable<char> => $"{value}";
+            public string Integer<T>(T value) where T : IEquatable<int> => $"{value}";
+            public string Any<T>(T value) => $"{{|DA0007:value|}}";
+            public string Number<T>(T value) where T : INumber<T> => $"{{|DA0007:value|}}";
+            public string Money<T>(T value) where T : struct, IComparable<T>, IFormattable => "x" + {|DA0007:value|};
+            public string Next<T, TBase>(T value) where TBase : INumber<TBase> where T : TBase => $"{{|DA0007:value|}}";
+        }
+        """);
+
+    [Fact]
+    public async Task Type_parameters_that_need_each_other_do_not_hang_the_rule()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var tree = CSharpSyntaxTree.ParseText("class C<T, U> where T : U where U : T { string M(T value) => $\"{value}\" + value; }", cancellationToken: token);
+        var references = await ReferenceAssemblies.Net.Net90.ResolveAsync(LanguageNames.CSharp, token);
+        var found = await CSharpCompilation.Create("test", [tree], references).WithAnalyzers([new TextWithoutCultureAnalyzer()]).GetAnalyzerDiagnosticsAsync(token);
+        Assert.DoesNotContain(found, finding => finding.Id == "AD0001");
+    }
+
+    /// <summary>The texts themselves say which formats of a date are the same everywhere, and the rule has to agree.</summary>
     [Theory]
-    [InlineData("$\"{number}\"", "The text of 'number' depends on the language of the computer: 1.5 is '1,5' on a German one. ")]
-    [InlineData("$\"{time}\"", "The text of 'time' depends on the language of the computer: the order of its parts, the signs between them and even the year can differ. ")]
-    [InlineData("$\"{any}\"", "The text of 'any' depends on the language of the computer: a number or a date in it looks different there. ")]
+    [InlineData("HHmmss")]
+    [InlineData("HHmmss.fffFF")]
+    [InlineData("HH-mm-ss")]
+    [InlineData("HH'h'mm")]
+    [InlineData("HH\\:mm")]
+    [InlineData("HHmmssK")]
+    [InlineData("HHmmss zzz")]
+    [InlineData("%H")]
+    [InlineData("HH:mm")]
+    [InlineData("HH/mm")]
+    [InlineData("hhmm tt")]
+    [InlineData("yyyyMMdd")]
+    [InlineData("MMdd")]
+    [InlineData("ddHH")]
+    [InlineData("HHmm gg")]
+    [InlineData("O")]
+    [InlineData("s")]
+    [InlineData("u")]
+    [InlineData("R")]
+    [InlineData("d")]
+    [InlineData("t")]
+    [InlineData("T")]
+    [InlineData("G")]
+    [InlineData("M")]
+    [InlineData("y")]
+    [InlineData("U")]
+    public async Task A_format_is_fine_exactly_when_every_language_writes_the_same(string format)
+    {
+        var day = new DateTime(2026, 7, 9, 15, 4, 5, 120, DateTimeKind.Local);
+        var texts = CultureInfo.GetCultures(CultureTypes.AllCultures).Select(culture => day.ToString(format, culture)).Distinct(StringComparer.Ordinal).Take(2).Count();
+        var source = $$"""class C { string M(System.DateTime time) => time.ToString(@"{{format}}"); }""";
+        Assert.Equal(texts == 1 ? 0 : 1, (await RuleTest<TextWithoutCultureAnalyzer>.FindAsync("C:/repo/C.cs", source)).Length);
+    }
+
+    [Theory]
+    [InlineData("Names_razor.g.cs")]
+    [InlineData("Names_razor.decl.g.cs")]
+    public async Task Code_a_person_wrote_in_a_Razor_file_is_looked_at_there(string generated)
+    {
+        const string Source = """
+            // <auto-generated/>
+            class C
+            {
+                string Own(double width) => $"{width}";
+            #line (5,15)-(5,40) 30 "C:/repo/Names.razor"
+                string M(double width) => $"width: {width}px";
+            #line default
+            #line hidden
+                string Own2(double width) => $"{width}";
+            }
+            """;
+        var found = Assert.Single(await RuleTest<TextWithoutCultureAnalyzer>.FindAsync("Microsoft.CodeAnalysis.Razor.Compiler/Razor/" + generated, Source));
+        var place = found.Location.GetMappedLineSpan();
+        Assert.Equal(("C:/repo/Names.razor", 4), (place.Path, place.StartLinePosition.Line));
+    }
+
+    [Theory]
+    [InlineData("$\"{number}\"", "The text of 'number' depends on the culture of the computer: 1.5 is '1,5' on a German one. ")]
+    [InlineData("$\"{time}\"", "The text of 'time' depends on the culture of the computer: the order of its parts, the signs between them and even the year can differ. ")]
+    [InlineData("$\"{any}\"", "The text of 'any' depends on the culture of the computer: a number or a date in it looks different there. ")]
     public async Task The_message_says_what_to_do(string expression, string message) =>
         Assert.Equal(
             message + "Fix: format it with CultureInfo.InvariantCulture, or with CultureInfo.CurrentCulture if a person reads it.",
@@ -156,6 +293,7 @@ public sealed class TextWithoutCultureTests
             private static Exception Convert2(string text) => new OrderException(text);
             private static void Log(string text) { }
             private static void Login(string text) { }
+            private static void LogIn(string text) { }
             private static void Sql(FormattableString text) { }
 
             public {{result}} Run<TValue, TClass, TEnum>(

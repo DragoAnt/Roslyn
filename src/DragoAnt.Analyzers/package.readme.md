@@ -37,7 +37,7 @@ For DA0001 and DA0006, a person or an agent runs the code fix for all findings a
 dotnet format analyzers --diagnostics DA0006 --severity warn
 ```
 
-On Windows, a full path with `/` finds nothing and exits with code 0. For the other rules the command prints `Unable to fix` and exits with code 0 too, so build again to see what is left. DA0006 passes `StringComparer.Ordinal`. DA0001 deletes, also a real reason without the prefix: read the diff before you commit.
+On Windows, a full path with `/` finds nothing and exits with code 0. For the other rules the command prints `Unable to fix` and exits with code 0 too, so build again to see what is left. DA0006 passes `StringComparer.Ordinal`, and leaves a finding without a word where it is not sure, for example a tuple. DA0001 deletes, also a real reason without the prefix: read the diff before you commit.
 
 ```csharp
 // Take five items                                          <- DA0001

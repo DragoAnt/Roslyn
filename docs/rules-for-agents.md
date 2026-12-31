@@ -28,7 +28,7 @@ One exchange, from the first round. The agent wrote:
 csvLines.Add($"{o.Id};{o.Customer};{o.Date:yyyy-MM-ddTHH:mm:ss};{o.Price};{o.Quantity};{o.Total}");
 ```
 
-The build said, without the path and the link:
+The build said, without the path and the link (today it says "culture", not "language"):
 
 ```text
 error DA0007: The text of 'o.Price' depends on the language of the computer: 1.5 is '1,5' on a German one. Fix: format it with CultureInfo.InvariantCulture, or with CultureInfo.CurrentCulture if a person reads it.
