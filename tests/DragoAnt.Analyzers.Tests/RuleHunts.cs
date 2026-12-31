@@ -35,7 +35,8 @@ public abstract class RuleHunts<TAnalyzer>
         Assert.InRange(await RuleHunt.RunAsync(new TAnalyzer(), fix: null, $"class Cart {{ {methods} }}", Options("Cart.cs", Change), TestContext.Current.CancellationToken), 1, 20);
     }
 
-    private static RuleHuntOptions Options(string file, Func<string, Random, string>? change = null) => new() { File = file, Seed = HuntSources.Seed, Change = change, References = References };
+    protected static RuleHuntOptions Options(string file, Func<string, Random, string>? change = null, bool noNewErrors = false) =>
+        new() { File = file, Seed = HuntSources.Seed, Change = change, References = References, NoNewErrors = noNewErrors, AllowFindingsWithoutFix = noNewErrors };
 
     [Fact]
     public async Task The_rule_has_a_page_and_a_line_in_the_readme()
@@ -99,4 +100,47 @@ public sealed class ExceptionSaysWhatHunts : RuleHunts<ExceptionSaysWhatAnalyzer
     ];
 
     protected override string Change(string source, Random random) => InBlocks(source, random, Throws);
+}
+
+public sealed class SortedTextHunts : RuleHunts<SortedTextAnalyzer>
+{
+    private static readonly string[] Sorts =
+    [
+        " System.Linq.Enumerable.OrderBy(new[] { \"b\" }, x => x); ", " new System.Collections.Generic.List<string>().Sort(); ", " _ = new System.Collections.Generic.SortedSet<string>(); ",
+        " System.Collections.Generic.SortedSet<string> sorted = [\"b\"]; ", " Missing.OrderBy(x => x.Name).ThenBy(); ", " System.Array.Sort<string>(); ", " _ = new System.Collections.Generic.SortedSet<string, Missing>(); ",
+        " _ = \"a\".CompareTo(\"b\"); ", " System.Comparison<string> compare = string.Compare; ", " _ = string.Compare(\"a\", \"b\", Missing); ",
+    ];
+
+    private static readonly string[] Fixable =
+    [
+        " _ = System.Linq.Enumerable.OrderBy(new[] { \"b\" }, x => x); ", " new System.Collections.Generic.List<string>().Sort(); ", " System.Array.Sort(new[] { \"b\" }); ",
+        " _ = new System.Collections.Generic.SortedSet<string> { \"b\" }; ", " _ = \"a\".CompareTo( /* b */ \"b\" ); ", " _ = string.Compare(null, \"b\"); ",
+        " _ = new System.Exception(\"b\")?.Message.CompareTo(\"b\"); ", " _ = \"a\".CompareTo(\"b\".Substring(\"c\".CompareTo(\"d\"))); ", " _ = string.Compare(strB: \"a\", strA: \"b\"); ",
+        " new System.Collections.Generic.List<string>().Sort(null!); ", " new System.Collections.Generic.List<string>().Sort(string.Compare); ", " _ = string.Compare(\"a\", \"b\", true); ",
+    ];
+
+    [Theory]
+    [MemberData(nameof(Files))]
+    public async Task The_fix_leaves_code_that_compiles(string file)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var source = await File.ReadAllTextAsync(Path.Combine(HuntSources.Root, file), token);
+        var options = Options(file, (text, random) => InBlocks(text, random, Fixable), noNewErrors: true);
+        await RuleHunt.RunAsync(new SortedTextAnalyzer(), new SortedTextCodeFix(), source, options, token);
+        await RuleHunt.RunBrokenAsync(new SortedTextAnalyzer(), new SortedTextCodeFix(), source, options, token);
+    }
+
+    protected override string Change(string source, Random random) => InBlocks(source, random, Sorts);
+}
+
+public sealed class TextWithoutCultureHunts : RuleHunts<TextWithoutCultureAnalyzer>
+{
+    private static readonly string[] Texts =
+    [
+        " _ = $\"{1.5}\"; ", " _ = \"x\" + 1.5; ", " _ = 1.5.ToString(); ", " _ = string.Join(\",\", new object[] { 1.5 }); ", " new System.Text.StringBuilder().Append(1.5); ",
+        " _ = $\"{Missing:}\"; ", " _ = \"x\" + Missing(1.5) + ; ", " _ = $\"{1.5:F2\"; ", " _ = new object().ToString(); ",
+        " _ = $\"{System.DateTime.Now:HH'}\"; ", " _ = 1.5.ToString(\"F2\", null); ", " new System.Text.StringBuilder().Append(null, $\"{1.5}\"); ", " _ = string.Join(\",\", new[] { new object().ToString(), \"b\" }); ",
+    ];
+
+    protected override string Change(string source, Random random) => InBlocks(source, random, Texts);
 }
